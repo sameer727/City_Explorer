@@ -6,6 +6,21 @@ const register = async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
+    if (process.env.MOCK_DATABASE === 'true') {
+      global.mockUsers = global.mockUsers || [];
+      if (global.mockUsers.some((u) => u.email.toLowerCase() === String(email).toLowerCase())) {
+        return res.status(400).json({ message: 'User already exists' });
+      }
+      global.mockUsers.push({
+        id: `mock-user-${Date.now()}`,
+        name: name || 'Explorer',
+        email,
+        password,
+        isAdmin: false
+      });
+      return res.status(201).json({ message: 'User registered successfully (Mock Mode)' });
+    }
+
     // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
@@ -30,6 +45,30 @@ const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
+    if (process.env.MOCK_DATABASE === 'true') {
+      global.mockUsers = global.mockUsers || [];
+      const registered = global.mockUsers.find(
+        (u) => u.email.toLowerCase() === String(email).toLowerCase()
+      );
+      if (registered && registered.password !== password) {
+        return res.status(401).json({ message: 'Invalid credentials' });
+      }
+      const userPayload = registered
+        ? { id: registered.id, name: registered.name, email: registered.email, isAdmin: registered.isAdmin }
+        : {
+            id: 'mock-user-123',
+            name: email ? email.split('@')[0] : 'Explorer',
+            email: email || 'explorer@cityexplorer.app',
+            isAdmin: true
+          };
+      const token = jwt.sign(
+        userPayload,
+        process.env.JWT_SECRET || 'your_super_secret_jwt_key_here_change_this_in_production',
+        { expiresIn: '24h' }
+      );
+      return res.json({ message: 'Login successful (Mock Mode)', token });
+    }
+
     // Find user
     const user = await User.findOne({ email });
     if (!user) {
@@ -44,7 +83,7 @@ const login = async (req, res) => {
 
     // Generate token (24 hours expiration)
     const token = jwt.sign(
-      { id: user._id, isAdmin: user.isAdmin },
+      { id: user._id, name: user.name, email: user.email, isAdmin: user.isAdmin },
       process.env.JWT_SECRET,
       { expiresIn: '24h' }
     );

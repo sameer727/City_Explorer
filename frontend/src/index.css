@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,32 +6,41 @@
 
 :root {
   color-scheme: light;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 html,
 body,
 #root {
   margin: 0;
-  min-height: 100%;
+  height: 100%;
+  overflow: hidden;
 }
 
 body {
-  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
-  background: #f8fafc;
+  font-family: 'Nunito', ui-sans-serif, system-ui, sans-serif;
+  background: #EEF2FF;
   background-image:
-    radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.12), transparent 34%),
-    radial-gradient(circle at 88% 2%, rgba(245, 158, 11, 0.1), transparent 28%),
-    linear-gradient(120deg, rgba(15, 23, 42, 0.018) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(248, 250, 252, 1) 0%, rgba(244, 247, 251, 1) 100%);
-  background-size: auto, auto, 24px 24px, auto;
-  color: #0f172a;
+    radial-gradient(circle at 15% 15%, rgba(255, 101, 178, 0.15), transparent 35%),
+    radial-gradient(circle at 85% 10%, rgba(56, 189, 248, 0.15), transparent 30%),
+    radial-gradient(circle at 50% 90%, rgba(251, 191, 36, 0.12), transparent 35%),
+    radial-gradient(#C7D2FE 1.5px, transparent 1.5px);
+  background-size: auto, auto, auto, 24px 24px;
+  color: #1E1B4B;
+  caret-color: #FF65B2;
 }
 
 .dark body {
-  background: #020617;
+  background: #0F172A;
   background-image:
-    radial-gradient(circle at 15% 15%, rgba(14, 165, 233, 0.2), transparent 32%),
-    radial-gradient(circle at 85% 0%, rgba(245, 158, 11, 0.16), transparent 24%);
+    radial-gradient(circle at 15% 15%, rgba(244, 114, 182, 0.18), transparent 35%),
+    radial-gradient(circle at 85% 10%, rgba(56, 189, 248, 0.18), transparent 30%),
+    radial-gradient(circle at 50% 90%, rgba(168, 85, 247, 0.15), transparent 35%),
+    radial-gradient(#1E293B 1.5px, transparent 1.5px);
+  background-size: auto, auto, auto, 24px 24px;
+  color: #F8FAFC;
 }
 
 h1,
@@ -40,7 +49,7 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: 'Sora', 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Fredoka', 'Nunito', ui-sans-serif, system-ui, sans-serif;
   letter-spacing: -0.02em;
 }
 
@@ -48,8 +57,16 @@ h6 {
   box-sizing: border-box;
 }
 
+/* Visible palette-matched keyboard focus */
+:focus-visible {
+  outline: 3px solid #FF65B2;
+  outline-offset: 2px;
+}
+
+/* Custom Bubbly Scrollbar */
 ::-webkit-scrollbar {
   width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
@@ -57,17 +74,89 @@ h6 {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.5);
+  background: #CBD5E1;
+  border: 2px solid transparent;
+  background-clip: padding-box;
   border-radius: 999px;
 }
 
-::selection {
-  background: rgba(14, 165, 233, 0.22);
-  color: #0f172a;
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
 }
 
-@media (max-width: 768px) {
-  h1 {
-    line-height: 1.15;
+::-webkit-scrollbar-thumb:hover {
+  background: #FF65B2;
+}
+
+::selection {
+  background: #FFD4EB;
+  color: #1E1B4B;
+}
+
+/* Bouncy Animations */
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(1deg); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+.animate-float {
+  animation: floatSlow 4s ease-in-out infinite;
+}
+
+.animate-pop {
+  animation: pulseGlow 2.5s ease-in-out infinite;
+}
+
+/* Cartoon 3D Press Utility (GPU properties only, snappy ease-out, responsive press) */
+.cartoon-btn {
+  transition:
+    transform 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    background-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.cartoon-btn:active:not(:disabled) {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: none !important;
+}
+
+.cartoon-card {
+  transition:
+    transform 200ms var(--ease-out),
+    box-shadow 200ms var(--ease-out),
+    background-color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cartoon-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+
+  .cartoon-card:hover {
+    transform: translateY(-4px) scale(1.01);
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-pop,
+  .animate-bounce,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+  }
+
+  .cartoon-btn,
+  .cartoon-card {
+    transition-duration: 0.01ms !important;
+    transform: none !important;
   }
 }

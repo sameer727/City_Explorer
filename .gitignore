@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment & secrets
+.env
+.env.local
+backend/.env
+frontend/.env.local
+
+# Logs & OS files
+*.log
+debug.log
+.DS_Store
+Thumbs.db

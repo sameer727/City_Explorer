@@ -17,18 +17,9 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage: storage });
 
-router.get('/', auth, getAttractions);
-const fs = require('fs');
-router.post('/review', auth, (req, res, next) => {
-  const log = `--- Incoming POST ---\nContent-Type: ${req.headers['content-type']}\nBody before: ${JSON.stringify(req.body)}\n`;
-  fs.appendFileSync('debug.log', log);
-  next();
-}, upload.single('image'), (req, res, next) => {
-  const log = `Body after: ${JSON.stringify(req.body)}\nFile after: ${JSON.stringify(req.file)}\n`;
-  fs.appendFileSync('debug.log', log);
-  next();
-}, addReview);
-router.get('/reviews/:attractionId', auth, getReviews);
+router.get('/', getAttractions);
+router.post('/review', auth, upload.single('image'), addReview);
+router.get('/reviews/:attractionId', getReviews);
 router.post('/favorites', auth, addToFavorites);
 router.get('/favorites', auth, getFavorites);
 router.delete('/favorites/:attractionId', auth, removeFromFavorites);

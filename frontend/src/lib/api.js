@@ -15,8 +15,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Handle 401 responses — clear the token so the app doesn't stay in a broken
-// "logged in but token is expired" state that causes silent failures everywhere.
+
 let _logoutCallback = null;
 
 export function registerLogoutCallback(fn) {

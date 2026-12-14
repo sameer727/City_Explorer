@@ -1,276 +1,173 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, MapPin, Star, Clock, X, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Ticket, MapPin, X, Sparkles, Users } from 'lucide-react';
 import PageTransition from '../components/PageTransition';
+import SkeletonCard from '../components/SkeletonCard';
 import { bookingApi } from '../lib/api';
+import { useToast } from '../context/ToastContext';
 
 export default function MyBookingsPage() {
+  const toast = useToast();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [cancelModal, setCancelModal] = useState({ isOpen: false, booking: null });
-  const [cancelling, setCancelling] = useState(false);
+  const [confirmCancelId, setConfirmCancelId] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
 
   useEffect(() => {
-    fetchBookings();
+    bookingApi
+      .list()
+      .then((res) => setBookings(res.data || []))
+      .catch(() => {
+        setBookings([]);
+        toast.error('Could not load bookings.');
+      })
+      .finally(() => setLoading(false));
   }, []);
 
-  const fetchBookings = async () => {
+  const handleCancel = async (id) => {
+    setCancellingId(id);
     try {
-      setLoading(true);
-      const response = await bookingApi.list();
-      setBookings(response.data);
-    } catch (error) {
-      console.error('Error fetching bookings:', error);
-      setError('Failed to load bookings. Please try again.');
+      await bookingApi.cancel(id);
+      setBookings((prev) =>
+        prev.map((b) => (b._id === id ? { ...b, status: 'cancelled' } : b))
+      );
+      setConfirmCancelId(null);
+      toast.info('Booking cancelled.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to cancel booking.');
     } finally {
-      setLoading(false);
+      setCancellingId(null);
     }
   };
-
-  const handleCancelBooking = async () => {
-    if (!cancelModal.booking) return;
-
-    try {
-      setCancelling(true);
-      await bookingApi.cancel(cancelModal.booking._id);
-      // Update the booking status locally
-      setBookings(prev => prev.map(booking =>
-        booking._id === cancelModal.booking._id
-          ? { ...booking, status: 'cancelled' }
-          : booking
-      ));
-      setCancelModal({ isOpen: false, booking: null });
-    } catch (error) {
-      console.error('Error cancelling booking:', error);
-      setError('Failed to cancel booking. Please try again.');
-    } finally {
-      setCancelling(false);
-    }
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'confirmed': return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400';
-      case 'cancelled': return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400';
-      case 'completed': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
-      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400';
-    }
-  };
-
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'confirmed': return <CheckCircle2 className="h-4 w-4" />;
-      case 'cancelled': return <X className="h-4 w-4" />;
-      case 'completed': return <CheckCircle2 className="h-4 w-4" />;
-      default: return <Clock className="h-4 w-4" />;
-    }
-  };
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-IN', {
-      weekday: 'short',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
-  };
-
-  const calculateNights = (checkIn, checkOut) => {
-    return Math.ceil((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24));
-  };
-
-  if (loading) {
-    return (
-      <PageTransition>
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <div className="mb-10 text-center">
-            <h1 className="text-4xl font-bold tracking-tight text-brand-ink dark:text-white sm:text-5xl">
-              My Bookings
-            </h1>
-            <p className="mt-4 text-lg text-slate-500 dark:text-slate-400">
-              Loading your bookings...
-            </p>
-          </div>
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="animate-pulse">
-                <div className="h-48 rounded-t-2xl bg-slate-200 dark:bg-slate-700"></div>
-                <div className="rounded-b-2xl bg-white p-6 shadow-soft dark:bg-slate-800">
-                  <div className="mb-4 h-4 rounded bg-slate-200 dark:bg-slate-700"></div>
-                  <div className="mb-2 h-3 rounded bg-slate-200 dark:bg-slate-700"></div>
-                  <div className="h-3 rounded bg-slate-200 dark:bg-slate-700"></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </PageTransition>
-    );
-  }
 
   return (
     <PageTransition>
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mb-10 text-center">
-          <h1 className="text-4xl font-bold tracking-tight text-brand-ink dark:text-white sm:text-5xl">
-            My Bookings
+      <div className="text-left my-2">
+        <div className="mb-6">
+          <span className="text-xs font-black uppercase tracking-wider text-cartoon-pink">
+            Active Trips & Stays 💼✨
+          </span>
+          <h1 className="font-display text-4xl font-black text-[#1E1B4B] dark:text-white mt-1 flex items-center gap-2">
+            My Bookings <Sparkles className="h-6 w-6 text-cartoon-yellow" />
           </h1>
-          <p className="mt-4 text-lg text-slate-500 dark:text-slate-400">
-            View and manage all your hotel reservations.
-          </p>
         </div>
 
-        {error && (
-          <div className="mb-6 rounded-lg bg-red-50 p-4 text-red-700 dark:bg-red-900/30 dark:text-red-400">
-            {error}
-          </div>
-        )}
+        <div className="space-y-4 my-6">
+          {loading ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <SkeletonCard />
+              <SkeletonCard />
+            </div>
+          ) : bookings.length > 0 ? (
+            bookings.map((b) => {
+              const isCancelled = b.status === 'cancelled';
+              const isConfirming = confirmCancelId === b._id;
 
-        {bookings.length === 0 ? (
-          <div className="py-12 text-center">
-            <Calendar className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-600" />
-            <h3 className="mt-4 text-lg font-semibold text-brand-ink dark:text-white">No bookings yet</h3>
-            <p className="mt-2 text-slate-500">Your hotel reservations will appear here once you make a booking.</p>
-          </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <AnimatePresence>
-              {bookings.map((booking) => (
-                <motion.article
-                  key={booking._id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.2 }}
-                  className="group overflow-hidden rounded-2xl border border-slate-200/60 bg-white shadow-soft dark:border-slate-700 dark:bg-slate-800"
+              return (
+                <motion.div
+                  key={b._id}
+                  whileHover={{ y: -2 }}
+                  transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                  className={`p-5 rounded-[2.2rem] bg-white dark:bg-slate-950 border-3 border-[#1E1B4B] shadow-clay flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
+                    isCancelled ? 'opacity-70' : ''
+                  }`}
                 >
-                  <div className="relative h-40 overflow-hidden">
-                    <img
-                      src={booking.hotel.imageUrl}
-                      alt={booking.hotel.name}
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-sm font-semibold text-brand-ink backdrop-blur-sm dark:bg-slate-900/90 dark:text-white">
-                      {booking.bookingReference}
-                    </div>
-                    <div className={`absolute left-3 top-3 flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium backdrop-blur-sm ${getStatusColor(booking.status)}`}>
-                      {getStatusIcon(booking.status)}
-                      <span className="capitalize">{booking.status}</span>
-                    </div>
-                  </div>
-
-                  <div className="p-5">
-                    <h3 className="mb-2 text-lg font-semibold text-brand-ink dark:text-white line-clamp-1">
-                      {booking.hotel.name}
-                    </h3>
-
-                    <div className="mb-3 flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
-                      <MapPin className="h-4 w-4 shrink-0" />
-                      <span className="line-clamp-1">{booking.hotel.location}, {booking.hotel.city}</span>
-                    </div>
-
-                    <div className="mb-4 space-y-2 text-sm">
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500 dark:text-slate-400">Check-in:</span>
-                        <span className="font-medium text-brand-ink dark:text-white">
-                          {formatDate(booking.checkInDate)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500 dark:text-slate-400">Check-out:</span>
-                        <span className="font-medium text-brand-ink dark:text-white">
-                          {formatDate(booking.checkOutDate)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500 dark:text-slate-400">Guests:</span>
-                        <span className="font-medium text-brand-ink dark:text-white">
-                          {booking.guests}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500 dark:text-slate-400">Nights:</span>
-                        <span className="font-medium text-brand-ink dark:text-white">
-                          {calculateNights(booking.checkInDate, booking.checkOutDate)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-700/50">
-                      <div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">Total Paid</div>
-                        <div className="text-lg font-bold text-brand-ink dark:text-white">
-                          ₹{booking.totalPrice.toLocaleString('en-IN')}
-                        </div>
-                      </div>
-
-                      {booking.status === 'confirmed' && (
-                        <button
-                          onClick={() => setCancelModal({ isOpen: true, booking })}
-                          className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500/20 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/30"
-                        >
-                          Cancel
-                        </button>
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-2xl bg-cartoon-yellow flex items-center justify-center text-2xl border-2 border-[#1E1B4B] overflow-hidden shrink-0">
+                      {b.hotel?.imageUrl ? (
+                        <img src={b.hotel.imageUrl} alt={b.hotel.name} className="w-full h-full object-cover" />
+                      ) : (
+                        '🏨'
                       )}
                     </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-display font-black text-lg text-[#1E1B4B] dark:text-white">
+                          {b.hotel?.name || 'Hotel Stay'}
+                        </h3>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-display font-black uppercase border border-[#1E1B4B] ${
+                            isCancelled
+                              ? 'bg-rose-100 text-rose-700'
+                              : 'bg-cartoon-mintSoft text-emerald-800'
+                          }`}
+                        >
+                          {b.status || 'confirmed'}
+                        </span>
+                      </div>
+                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2 mt-1 tabular-nums">
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5 text-cartoon-pink" />
+                          {b.hotel?.cityName || b.hotel?.city || 'India'}
+                        </span>
+                        <span>· {new Date(b.checkInDate).toLocaleDateString()} to {new Date(b.checkOutDate).toLocaleDateString()}</span>
+                        {b.guests && (
+                          <span className="inline-flex items-center gap-1">
+                            · <Users className="h-3 w-3" /> {b.guests} {b.guests === 1 ? 'guest' : 'guests'}
+                          </span>
+                        )}
+                      </p>
+                    </div>
                   </div>
-                </motion.article>
-              ))}
-            </AnimatePresence>
-          </div>
-        )}
 
-        {/* Cancel Booking Modal */}
-        <AnimatePresence>
-          {cancelModal.isOpen && cancelModal.booking && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setCancelModal({ isOpen: false, booking: null })}
-                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
-              />
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-slate-800"
+                  <div className="flex items-center gap-3 self-end md:self-center">
+                    <span className="font-display font-black text-xl text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      ₹{Number(b.totalPrice || 0).toLocaleString('en-IN')}
+                    </span>
+
+                    {!isCancelled && (
+                      isConfirming ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={cancellingId === b._id}
+                            onClick={() => handleCancel(b._id)}
+                            className="cartoon-btn px-3 py-1.5 rounded-full bg-rose-600 text-white font-display font-black text-[11px] border-2 border-[#1E1B4B]"
+                          >
+                            {cancellingId === b._id ? 'Cancelling...' : 'Confirm Cancel'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCancelId(null)}
+                            className="cartoon-btn px-3 py-1.5 rounded-full bg-slate-100 text-[#1E1B4B] font-display font-black text-[11px] border-2 border-[#1E1B4B]"
+                          >
+                            Keep
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmCancelId(b._id)}
+                          aria-label={`Cancel booking at ${b.hotel?.name || 'hotel'}`}
+                          className="p-2 rounded-full bg-rose-100 text-rose-600 border-2 border-[#1E1B4B] hover:bg-rose-500 hover:text-white transition cartoon-btn"
+                          title="Cancel Booking"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )
+                    )}
+                  </div>
+                </motion.div>
+              );
+            })
+          ) : (
+            <div className="py-16 px-6 text-center bg-white dark:bg-slate-950 rounded-[2.5rem] border-3 border-[#1E1B4B] shadow-soft">
+              <Ticket className="h-12 w-12 text-cartoon-yellow mx-auto mb-3" />
+              <h3 className="font-display font-black text-xl text-[#1E1B4B] dark:text-white">No active bookings yet! 💼</h3>
+              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-1 mb-5">
+                Book hotels to start building your upcoming trip reservations.
+              </p>
+              <Link
+                to="/hotels"
+                className="cartoon-btn inline-flex items-center gap-2 rounded-full bg-cartoon-blue px-6 py-2.5 font-display text-xs font-black text-white border-2 border-[#1E1B4B] shadow-clayBlue"
               >
-                <div className="p-6 text-center">
-                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400">
-                    <AlertCircle className="h-6 w-6" />
-                  </div>
-                  <h3 className="text-xl font-bold text-brand-ink dark:text-white">Cancel Booking</h3>
-                  <p className="mt-2 text-slate-500 dark:text-slate-400">
-                    Are you sure you want to cancel your booking for <strong>{cancelModal.booking.hotel.name}</strong>?
-                  </p>
-                  <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
-                    This action cannot be undone.
-                  </p>
-                  <div className="mt-6 flex gap-3">
-                    <button
-                      onClick={() => setCancelModal({ isOpen: false, booking: null })}
-                      className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500/20 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
-                    >
-                      Keep Booking
-                    </button>
-                    <button
-                      onClick={handleCancelBooking}
-                      disabled={cancelling}
-                      className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500/20 disabled:opacity-70"
-                    >
-                      {cancelling ? 'Cancelling...' : 'Cancel Booking'}
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
+                Browse Hotels 🏨
+              </Link>
             </div>
           )}
-        </AnimatePresence>
-      </section>
+        </div>
+      </div>
     </PageTransition>
   );
 }

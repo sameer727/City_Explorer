@@ -1,17 +1,20 @@
 import { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Image, MapPin, IndianRupee, Star, AlertCircle, CheckCircle } from 'lucide-react';
+import { Plus, Edit2, Trash2, Image, MapPin, IndianRupee, Star, AlertCircle, CheckCircle, ArrowLeft } from 'lucide-react';
 import PageTransition from '../components/PageTransition';
 import { hotelApi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useToast } from '../context/ToastContext';
+import { Link, useNavigate } from 'react-router-dom';
 
 export default function AdminHotelsPage() {
+  const toast = useToast();
   const [hotels, setHotels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [imagePreviews, setImagePreviews] = useState([]);
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
@@ -43,11 +46,10 @@ export default function AdminHotelsPage() {
     try {
       setLoading(true);
       const { data } = await hotelApi.list();
-      setHotels(data);
+      setHotels(data || []);
       setError('');
-    } catch (err) {
+    } catch {
       setError('Failed to fetch hotels');
-      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -55,22 +57,15 @@ export default function AdminHotelsPage() {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleImageChange = (e) => {
     const files = Array.from(e.target.files);
     if (files.length > 0) {
-      setFormData(prev => ({
-        ...prev,
-        images: files
-      }));
-      
+      setFormData((prev) => ({ ...prev, images: files }));
       const newPreviews = [];
-      files.forEach(file => {
+      files.forEach((file) => {
         const reader = new FileReader();
         reader.onloadend = () => {
           newPreviews.push(reader.result);
@@ -99,35 +94,34 @@ export default function AdminHotelsPage() {
       submitFormData.append('rooms', formData.rooms);
       submitFormData.append('capacity', formData.capacity);
       submitFormData.append('category', formData.category);
-      
+
       if (formData.amenities) {
-        submitFormData.append('amenities', JSON.stringify(formData.amenities.split(',').map(a => a.trim())));
+        submitFormData.append('amenities', JSON.stringify(formData.amenities.split(',').map((a) => a.trim())));
       }
-      
       if (formData.contact) {
         submitFormData.append('contact', JSON.stringify(formData.contact));
       }
-
       if (formData.images && formData.images.length > 0) {
-        formData.images.forEach(image => {
-          submitFormData.append('images', image);
-        });
+        formData.images.forEach((image) => submitFormData.append('images', image));
       }
 
       if (editingId) {
         await hotelApi.update(editingId, submitFormData);
         setSuccess('Hotel updated successfully!');
+        toast.success('Hotel updated!');
       } else {
         await hotelApi.create(submitFormData);
         setSuccess('Hotel created successfully!');
+        toast.success('Hotel created!');
       }
 
       resetForm();
       fetchHotels();
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save hotel');
-      console.error(err);
+      const msg = err.response?.data?.message || 'Failed to save hotel';
+      setError(msg);
+      toast.error(msg);
     }
   };
 
@@ -143,7 +137,8 @@ export default function AdminHotelsPage() {
       capacity: '',
       category: 'Standard',
       amenities: '',
-      contact: ''
+      contact: '',
+      images: []
     });
     setImagePreviews([]);
     setEditingId(null);
@@ -153,33 +148,33 @@ export default function AdminHotelsPage() {
   const handleEdit = (hotel) => {
     setFormData({
       name: hotel.name,
-      cityName: hotel.cityName,
+      cityName: hotel.cityName || hotel.city || '',
       location: hotel.location,
-      description: hotel.description,
+      description: hotel.description || '',
       price: hotel.price,
       rating: hotel.rating,
-      rooms: hotel.rooms,
-      capacity: hotel.capacity,
-      category: hotel.category,
+      rooms: hotel.rooms || '',
+      capacity: hotel.capacity || '',
+      category: hotel.category || 'Standard',
       amenities: hotel.amenities ? hotel.amenities.join(', ') : '',
-      contact: hotel.contact ? JSON.stringify(hotel.contact) : ''
+      contact: hotel.contact ? JSON.stringify(hotel.contact) : '',
+      images: []
     });
-    setImagePreviews(hotel.images || [hotel.imageUrl]);
+    setImagePreviews(hotel.images || (hotel.imageUrl ? [hotel.imageUrl] : []));
     setEditingId(hotel._id);
     setShowForm(true);
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this hotel?')) {
-      try {
-        await hotelApi.delete(id);
-        setSuccess('Hotel deleted successfully!');
-        fetchHotels();
-        setTimeout(() => setSuccess(''), 3000);
-      } catch (err) {
-        setError('Failed to delete hotel');
-        console.error(err);
-      }
+    try {
+      await hotelApi.delete(id);
+      setConfirmDeleteId(null);
+      setSuccess('Hotel deleted successfully!');
+      toast.info('Hotel deleted.');
+      fetchHotels();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch {
+      toast.error('Failed to delete hotel');
     }
   };
 
@@ -187,45 +182,49 @@ export default function AdminHotelsPage() {
 
   return (
     <PageTransition>
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl py-4 text-left">
         {/* Header */}
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold text-brand-ink dark:text-white">Hotel Management</h1>
-            <p className="mt-1 text-slate-500 dark:text-slate-400">Add, edit, and manage hotels</p>
+            <Link to="/admin" className="inline-flex items-center gap-1.5 text-xs font-display font-black text-cartoon-pink hover:underline mb-2">
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to Admin Center
+            </Link>
+            <h1 className="font-display text-3xl sm:text-4xl font-black text-[#1E1B4B] dark:text-white">
+              Hotel Management 🏨
+            </h1>
+            <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">Add, edit, and manage hotels</p>
           </div>
           <button
+            type="button"
             onClick={() => {
               if (showForm) resetForm();
               else setShowForm(true);
             }}
-            className="flex items-center gap-2 rounded-lg bg-brand-accent px-4 py-2 text-white transition hover:bg-brand-accent/90"
+            className="cartoon-btn flex items-center gap-2 rounded-full border-2 border-[#1E1B4B] bg-cartoon-pink px-5 py-2.5 font-display text-xs font-black text-white shadow-clayPink"
           >
-            <Plus className="h-5 w-5" />
+            <Plus className="h-4 w-4" />
             {showForm ? 'Cancel' : 'Add Hotel'}
           </button>
         </div>
 
-        {/* Alerts */}
         {error && (
-          <div className="mb-4 flex gap-3 rounded-lg bg-red-50 p-4 dark:bg-red-900/20">
-            <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
-            <p className="text-red-700 dark:text-red-400">{error}</p>
+          <div className="mb-4 flex gap-3 rounded-2xl border-2 border-[#1E1B4B] bg-rose-50 p-4 dark:bg-rose-950/30">
+            <AlertCircle className="h-5 w-5 text-rose-600" />
+            <p className="text-xs font-bold text-rose-700 dark:text-rose-300">{error}</p>
           </div>
         )}
 
         {success && (
-          <div className="mb-4 flex gap-3 rounded-lg bg-green-50 p-4 dark:bg-green-900/20">
-            <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
-            <p className="text-green-700 dark:text-green-400">{success}</p>
+          <div className="mb-4 flex gap-3 rounded-2xl border-2 border-[#1E1B4B] bg-cartoon-mintSoft p-4">
+            <CheckCircle className="h-5 w-5 text-emerald-700" />
+            <p className="text-xs font-bold text-emerald-800">{success}</p>
           </div>
         )}
 
         {/* Form */}
         {showForm && (
-          <div className="mb-8 rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Basic Info */}
+          <div className="mb-8 rounded-[2.2rem] border-4 border-[#1E1B4B] bg-white p-6 dark:bg-slate-950 shadow-clay">
+            <form onSubmit={handleSubmit} className="space-y-5 text-xs font-bold">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <input
                   type="text"
@@ -234,7 +233,7 @@ export default function AdminHotelsPage() {
                   value={formData.name}
                   onChange={handleInputChange}
                   required
-                  className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  className="rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2.5 dark:bg-slate-900 dark:text-white"
                 />
                 <input
                   type="text"
@@ -243,7 +242,7 @@ export default function AdminHotelsPage() {
                   value={formData.cityName}
                   onChange={handleInputChange}
                   required
-                  className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  className="rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2.5 dark:bg-slate-900 dark:text-white"
                 />
                 <input
                   type="text"
@@ -252,17 +251,17 @@ export default function AdminHotelsPage() {
                   value={formData.location}
                   onChange={handleInputChange}
                   required
-                  className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  className="rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2.5 dark:bg-slate-900 dark:text-white"
                 />
                 <input
                   type="number"
                   name="price"
-                  placeholder="Price per night"
+                  placeholder="Price per night (₹)"
                   value={formData.price}
                   onChange={handleInputChange}
                   required
                   min="0"
-                  className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  className="rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2.5 dark:bg-slate-900 dark:text-white"
                 />
                 <input
                   type="number"
@@ -274,13 +273,13 @@ export default function AdminHotelsPage() {
                   min="0"
                   max="5"
                   step="0.1"
-                  className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  className="rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2.5 dark:bg-slate-900 dark:text-white"
                 />
                 <select
                   name="category"
                   value={formData.category}
                   onChange={handleInputChange}
-                  className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  className="rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2.5 dark:bg-slate-900 dark:text-white"
                 >
                   <option value="Budget">Budget</option>
                   <option value="Standard">Standard</option>
@@ -289,57 +288,47 @@ export default function AdminHotelsPage() {
                 </select>
               </div>
 
-              {/* Rooms & Capacity */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-medium text-slate-500 ml-1">Number of Rooms</label>
-                  <input
-                    type="number"
-                    name="rooms"
-                    placeholder="e.g. 50"
-                    value={formData.rooms}
-                    onChange={handleInputChange}
-                    min="0"
-                    className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-medium text-slate-500 ml-1">Total Capacity</label>
-                  <input
-                    type="number"
-                    name="capacity"
-                    placeholder="e.g. 100"
-                    value={formData.capacity}
-                    onChange={handleInputChange}
-                    min="0"
-                    className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
-                  />
-                </div>
+                <input
+                  type="number"
+                  name="rooms"
+                  placeholder="Number of Rooms (e.g. 50)"
+                  value={formData.rooms}
+                  onChange={handleInputChange}
+                  min="0"
+                  className="rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2.5 dark:bg-slate-900 dark:text-white"
+                />
+                <input
+                  type="number"
+                  name="capacity"
+                  placeholder="Total Capacity (e.g. 100)"
+                  value={formData.capacity}
+                  onChange={handleInputChange}
+                  min="0"
+                  className="rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2.5 dark:bg-slate-900 dark:text-white"
+                />
               </div>
 
-              {/* Description */}
               <textarea
                 name="description"
                 placeholder="Hotel Description"
                 value={formData.description}
                 onChange={handleInputChange}
                 rows="3"
-                className="w-full rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2.5 dark:bg-slate-900 dark:text-white"
               />
 
-              {/* Amenities */}
               <input
                 type="text"
                 name="amenities"
-                placeholder="Amenities (comma-separated: WiFi, Pool, Gym, etc.)"
+                placeholder="Amenities (comma-separated: WiFi, Pool, Gym)"
                 value={formData.amenities}
                 onChange={handleInputChange}
-                className="w-full rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2.5 dark:bg-slate-900 dark:text-white"
               />
 
-              {/* Image Upload */}
               <div className="space-y-2">
-                <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+                <label className="flex items-center gap-2 text-xs font-black text-slate-700 dark:text-slate-300">
                   <Image className="h-4 w-4" />
                   Hotel Images (Select up to 5)
                 </label>
@@ -348,38 +337,27 @@ export default function AdminHotelsPage() {
                   accept="image/*"
                   multiple
                   onChange={handleImageChange}
-                  className="w-full rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  className="w-full rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 px-4 py-2 dark:bg-slate-900 dark:text-white"
                 />
                 {imagePreviews.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {imagePreviews.map((preview, idx) => (
-                      <img 
-                        key={idx} 
-                        src={preview?.startsWith('http') || preview?.startsWith('data:') ? preview : `http://localhost:5000${preview}`} 
-                        alt={`Preview ${idx}`} 
-                        className="h-20 w-20 rounded-lg object-cover border border-slate-200 dark:border-slate-700" 
+                      <img
+                        key={idx}
+                        src={preview?.startsWith('http') || preview?.startsWith('data:') ? preview : `http://localhost:5000${preview}`}
+                        alt={`Preview ${idx}`}
+                        className="h-20 w-20 rounded-xl object-cover border-2 border-[#1E1B4B]"
                       />
                     ))}
                   </div>
                 )}
               </div>
 
-              {/* Contact */}
-              <input
-                type="text"
-                name="contact"
-                placeholder="Contact info (optional, e.g. {&quot;phone&quot;:&quot;123456&quot;,&quot;email&quot;:&quot;hotel@email.com&quot;})"
-                value={formData.contact}
-                onChange={handleInputChange}
-                className="w-full rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
-              />
-
-              {/* Submit Button */}
               <button
                 type="submit"
-                className="w-full rounded-lg bg-brand-accent py-2 text-white transition hover:bg-brand-accent/90"
+                className="cartoon-btn w-full rounded-full border-2 border-[#1E1B4B] bg-cartoon-blue py-3 font-display text-xs font-black text-white shadow-clayBlue"
               >
-                {editingId ? 'Update Hotel' : 'Create Hotel'}
+                {editingId ? 'Update Hotel 🏨' : 'Create Hotel 🏨'}
               </button>
             </form>
           </div>
@@ -387,93 +365,74 @@ export default function AdminHotelsPage() {
 
         {/* Hotels List */}
         {loading ? (
-          <div className="text-center text-slate-500">Loading hotels...</div>
+          <div className="text-center font-display font-bold text-slate-500 py-10">Loading hotels...</div>
         ) : hotels.length === 0 ? (
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-8 text-center dark:border-slate-700 dark:bg-slate-900">
-            <p className="text-slate-600 dark:text-slate-400">No hotels found. Create one to get started!</p>
+          <div className="rounded-[2rem] border-3 border-[#1E1B4B] bg-white p-10 text-center dark:bg-slate-950">
+            <p className="font-display font-black text-slate-600 dark:text-slate-400">No hotels found. Create one to get started!</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {hotels.map(hotel => (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {hotels.map((hotel) => (
               <div
                 key={hotel._id}
-                className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
+                className="overflow-hidden rounded-[2.2rem] border-4 border-[#1E1B4B] bg-white shadow-clay dark:bg-slate-950 flex flex-col justify-between"
               >
-                  <img
-                    src={hotel.imageUrl?.startsWith('http') ? hotel.imageUrl : `http://localhost:5000${hotel.imageUrl}`}
-                    alt={hotel.name}
-                    className="h-48 w-full object-cover"
-                  />
-                <div className="p-4">
-                  <h3 className="font-semibold text-brand-ink dark:text-white">{hotel.name}</h3>
-                  
-                  <div className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-400">
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4" />
-                      {hotel.location}
+                <img
+                  src={hotel.imageUrl?.startsWith('http') ? hotel.imageUrl : `http://localhost:5000${hotel.imageUrl}`}
+                  alt={hotel.name}
+                  className="h-48 w-full object-cover border-b-4 border-[#1E1B4B]"
+                />
+                <div className="p-5 flex-1 flex flex-col justify-between">
+                  <div>
+                    <h3 className="font-display text-lg font-black text-[#1E1B4B] dark:text-white">{hotel.name}</h3>
+                    <div className="mt-2 space-y-1 text-xs font-bold text-slate-600 dark:text-slate-300 tabular-nums">
+                      <div className="flex items-center gap-2">
+                        <MapPin className="h-4 w-4 text-cartoon-pink shrink-0" />
+                        {hotel.location} ({hotel.cityName || hotel.city})
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <IndianRupee className="h-4 w-4 text-emerald-600 shrink-0" />
+                        ₹{Number(hotel.price).toLocaleString('en-IN')}/night
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Star className="h-4 w-4 text-amber-400 fill-amber-400 shrink-0" />
+                        {hotel.rating}/5
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <IndianRupee className="h-4 w-4" />
-                      ₹{hotel.price}/night
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Star className="h-4 w-4" />
-                      {hotel.rating}/5
-                    </div>
+
+                    {hotel.description && (
+                      <p className="mt-3 line-clamp-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                        {hotel.description}
+                      </p>
+                    )}
                   </div>
-
-                  {hotel.category && (
-                    <div className="mt-2 inline-block rounded-full bg-blue-100 px-2 py-1 text-xs text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
-                      {hotel.category}
-                    </div>
-                  )}
-
-                  {hotel.rooms > 0 && (
-                    <div className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                      {hotel.rooms} rooms • {hotel.capacity} capacity
-                    </div>
-                  )}
-
-                  {hotel.amenities && hotel.amenities.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {hotel.amenities.slice(0, 2).map((amenity, idx) => (
-                        <span
-                          key={idx}
-                          className="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-300"
-                        >
-                          {amenity}
-                        </span>
-                      ))}
-                      {hotel.amenities.length > 2 && (
-                        <span className="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-300">
-                          +{hotel.amenities.length - 2}
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  {hotel.description && (
-                    <p className="mt-3 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
-                      {hotel.description}
-                    </p>
-                  )}
 
                   {/* Actions */}
                   <div className="mt-4 flex gap-2">
                     <button
+                      type="button"
                       onClick={() => handleEdit(hotel)}
-                      className="flex-1 flex items-center justify-center gap-1 rounded-lg bg-blue-50 py-2 text-blue-600 transition hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-400 dark:hover:bg-blue-900/30"
+                      className="cartoon-btn flex-1 flex items-center justify-center gap-1 rounded-2xl border-2 border-[#1E1B4B] bg-cartoon-blueSoft py-2 font-display text-xs font-black text-sky-900"
                     >
-                      <Edit2 className="h-4 w-4" />
-                      Edit
+                      <Edit2 className="h-3.5 w-3.5" /> Edit
                     </button>
-                    <button
-                      onClick={() => handleDelete(hotel._id)}
-                      className="flex-1 flex items-center justify-center gap-1 rounded-lg bg-red-50 py-2 text-red-600 transition hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      Delete
-                    </button>
+                    {confirmDeleteId === hotel._id ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(hotel._id)}
+                        className="cartoon-btn flex-1 flex items-center justify-center gap-1 rounded-2xl border-2 border-[#1E1B4B] bg-rose-600 py-2 font-display text-xs font-black text-white"
+                      >
+                        Confirm?
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(hotel._id)}
+                        className="cartoon-btn flex-1 flex items-center justify-center gap-1 rounded-2xl border-2 border-[#1E1B4B] bg-rose-100 py-2 font-display text-xs font-black text-rose-700"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
