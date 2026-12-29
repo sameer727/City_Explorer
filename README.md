@@ -1,472 +1,238 @@
-# 🏙️ City Explorer - Full Stack Application
+# CityExplorer
 
-> A modern, professional, and responsive city exploration web application built with React, Node.js, Express, and MongoDB. Perfect for college projects and demonstrating full-stack development skills.
+> Discover destinations across India and worldwide, compare landmarks, book stays, and plan trips with built-in travel tools.
 
----
+**Live app:** https://cityexplorer-black.vercel.app/  
+**Repository:** https://github.com/sameer727/City_Explorer
 
-## 📸 Quick Overview
-
-- **Frontend**: React + Tailwind CSS + Vite
-- **Backend**: Node.js + Express + MongoDB
-- **Authentication**: JWT tokens with secure storage
-- **Deployment**: Production-ready architecture
+CityExplorer is a full-stack travel discovery platform built with React, Vite, Tailwind CSS, Express 5, and MongoDB/Mongoose (with an automatic **Mock Database Mode** when no `MONGO_URI` is configured, so the entire app runs out of the box locally and on Vercel serverless functions).
 
 ---
 
-## 🚀 Quick Start
+## Features
+
+| Capability | Details | Status |
+|---|---|---|
+| City discovery | Browse **32 cities** (**27 in India** + 5 international) with country/tier filters, search, and a City Details modal showing linked landmarks. | Implemented |
+| Landmark explorer | Browse **43 landmarks** with category filtering (`Nature`, `Historical`, `Spiritual`, `Landmark`, `Art`), ratings, and dedicated detail pages (`/places/:id`). | Implemented |
+| Nearby spots | Optional browser geolocation with distance sorting using Nominatim geocoding. | Implemented |
+| Live weather | Current temperature, condition label, and wind speed via Open-Meteo on landmark pages. | Implemented |
+| Interactive map | Embedded Google Maps view and external "Open Google Maps" link on each landmark page. | Implemented |
+| Wishlist / favorites | Save and remove landmarks with JWT-authenticated persistence and a dedicated `/favorites` page. | Implemented |
+| Reviews & ratings | View public landmark reviews (with optional Google Places integration) and post authenticated reviews. | Implemented |
+| Hotels & bookings | Browse **16 hotels**, search by city/name, calculate nights and total price live, create reservations, and manage/cancel bookings under `/my-bookings`. | Implemented |
+| Contact & inquiries | Public `/contact` form backed by `POST /api/messages`. | Implemented |
+| Admin panel | Protected `/admin` dashboard with hotel CRUD (including image uploads), bookings monitor, and contact message inbox. | Implemented |
+| Travel planning tools | **AI Itinerary Builder** (1/3/5-day plans), **Trip Budget Calculator** (`INR`, `USD`, `EUR`, `JPY`), **Packing Checklist** (presets + custom items), **Street Lingo Cheat-Sheet** (speech synthesis), **City Survival & SOS Guide**, and **Surprise Destination Spinner**. | Implemented |
+| Theme & accessibility | Light/dark mode toggle, keyboard focus rings, `role="dialog"` modals with `Escape` close, Toast notifications, and `prefers-reduced-motion` support. | Implemented |
+
+---
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Frontend framework | React 18 (`react-router-dom` v6) |
+| Build tool | Vite 5 |
+| Styling | Tailwind CSS 3 (`Fredoka` + `Nunito` typography, claymorphism theme) |
+| Motion & icons | Framer Motion, Lucide React |
+| HTTP client | Axios |
+| Backend framework | Express 5 (CommonJS) |
+| Security middleware | `helmet` (CSP, HSTS, `X-Frame-Options`, `noSniff`), origin-restricted `cors` |
+| Auth & uploads | `jsonwebtoken` (JWT), `bcryptjs`, `multer` |
+| Database | MongoDB via Mongoose 9 (auto-fallback to in-memory Mock Database Mode when `MONGO_URI` is unset or unreachable) |
+| External APIs | Open-Meteo (weather), OpenStreetMap Nominatim (geocoding), Google Maps embed, optional Google Places (reviews) |
+| Hosting | Vercel (`frontend/dist` static bundle + `/api/*` routed to `api/index.js`) |
+| Package manager | npm |
+
+---
+
+## Getting started
 
 ### Prerequisites
-- Node.js v16+
-- npm v8+
-- MongoDB (local or Atlas)
 
-### 1️⃣ Setup Backend
+- **Node.js** 18+ (20+ recommended)
+- **npm**
+- Optional: **MongoDB** (local or Atlas). Not required to run the app—if `MONGO_URI` is unavailable, the backend enters Mock Database Mode automatically.
+
+### 1. Clone the repository
 
 ```bash
-cd backend
-npm install
+git clone https://github.com/sameer727/City_Explorer.git
+cd City_Explorer
+```
 
-# Create .env file with:
-# PORT=3000
-# MONGODB_URI=mongodb://localhost:27017/city-explorer
-# JWT_SECRET=your_secret_key_here
-# NODE_ENV=development
+### 2. Install dependencies
 
+Install dependencies for both `backend/` and `frontend/`:
+
+```bash
+npm install --prefix backend
+npm install --prefix frontend
+```
+
+Or run the root build command to install both and build the frontend:
+
+```bash
+npm run build
+```
+
+### 3. Configure environment variables (optional for Mock Mode)
+
+Create `backend/.env` if you want to connect MongoDB or customize JWT/CORS settings. Leave `MONGO_URI` empty (or set `MOCK_DATABASE=true`) to use the built-in mock catalog.
+
+### 4. Run locally
+
+Start the backend API (`http://localhost:5000`):
+
+```bash
+npm start --prefix backend
+```
+
+In a second terminal, start the Vite dev server (`http://localhost:5173`):
+
+```bash
+npm run dev --prefix frontend
+```
+
+In development (`import.meta.env.DEV`), the frontend automatically calls `http://localhost:5000/api`.
+
+### 5. Build for production
+
+```bash
+npm run build
 npm start
 ```
-✅ Backend running on `http://localhost:3000`
 
-### 2️⃣ Setup Frontend (new terminal)
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-✅ Frontend running on `http://localhost:5173`
-
-### 3️⃣ Test It!
-
-1. Open `http://localhost:5173`
-2. Click "Create one" to register
-3. Enter email and password
-4. Login and see attractions load from API
-5. Enjoy! 🎉
+When `frontend/dist` exists, `backend/server.js` serves the built frontend and falls back to `index.html` for non-`/api` GET requests using Express 5–compatible middleware.
 
 ---
 
-## ✨ Key Features
+## Environment variables
 
-### 🔐 Authentication
-- ✅ User registration with validation
-- ✅ Email + password login
-- ✅ JWT token authentication
-- ✅ Secure token storage in localStorage
-- ✅ Protected routes (auto-redirect to login)
-- ✅ Auto-logout on token expiration
-- ✅ Password hashing with bcryptjs
+Only variables actually referenced in the codebase are listed below:
 
-### 📊 Dashboard
-- ✅ Fetch attractions from API
-- ✅ Search by name/city (live filtering)
-- ✅ Filter by category
-- ✅ Display ratings and descriptions
-- ✅ Loading skeleton states
-- ✅ Error handling with user feedback
-- ✅ Responsive grid layout
-
-### 🎨 UI/UX
-- ✅ Modern, professional design
-- ✅ Dark mode toggle
-- ✅ Fully responsive (mobile, tablet, desktop)
-- ✅ Smooth animations
-- ✅ Hover effects on cards
-- ✅ Clean, readable typography
-- ✅ Intuitive navigation
-
-### 🔧 Developer Features
-- ✅ Clean code structure
-- ✅ Component-based architecture
-- ✅ Global state management (Context API)
-- ✅ Axios interceptors for API calls
-- ✅ Environment variable management
-- ✅ Comprehensive error handling
-- ✅ Production build optimization
+| Variable | Side | Default / behavior | Purpose |
+|---|---|---|---|
+| `PORT` | Backend | `5000` | Port for local Express server. |
+| `MONGO_URI` | Backend | Unset → Mock Mode | MongoDB connection string used by `backend/config/database.js`. |
+| `MONGODB_URI` | Script | Unset | Alternate MongoDB URI read by `backend/make_admin.js`. |
+| `MOCK_DATABASE` | Backend | Auto `'true'` on failure / Vercel without `MONGO_URI` | Force in-memory mock data (`'true'` or `'false'`). |
+| `JWT_SECRET` | Backend | Dev fallback string | Secret used to sign and verify JWT tokens (`24h` expiry). **Set a strong secret in production.** |
+| `CORS_ORIGINS` | Backend | `https://city-explorer.antideploy.app,http://localhost:5173,http://localhost:5000` | Comma-separated list of allowed browser origins for CORS. |
+| `GOOGLE_PLACES_API_KEY` | Backend | Unset | Optional key for fetching live Google Places reviews in `attractionController.js`. |
+| `VERCEL` | Backend | Set by Vercel | Skips the localhost MongoDB connection timeout when `MONGO_URI` is unset. |
+| `VITE_API_URL` | Frontend | Dev: `http://localhost:5000/api`, Prod: `/api` | Optional build-time override for the API base URL. |
 
 ---
 
-## 📁 Project Structure
+## API endpoints
 
-```
-CityExplorer/
-├── backend/                 # Express.js + MongoDB
-│   ├── config/             # Database configuration
-│   ├── controllers/        # Business logic
-│   ├── middleware/         # JWT authentication
-│   ├── models/             # MongoDB schemas
-│   ├── routes/             # API endpoints
-│   ├── server.js
-│   └── .env               # Environment variables
-│
-├── frontend/               # React + Vite
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `POST` | `/api/register` | Public | Register a new user account (`isAdmin` always defaults to `false`). |
+| `POST` | `/api/login` | Public | Authenticate and return a signed JWT. |
+| `GET` | `/api/cities` | Public | List all 32 cities. |
+| `GET` | `/api/attractions` | Public | List/filter landmarks (`?search=&category=`). |
+| `GET` | `/api/attractions/reviews/:attractionId` | Public | List reviews for a landmark. |
+| `POST` | `/api/attractions/review` | Bearer JWT | Post a review (supports optional image upload). |
+| `GET` | `/api/attractions/favorites` | Bearer JWT | List the signed-in user's saved landmarks. |
+| `POST` | `/api/attractions/favorites` | Bearer JWT | Save a landmark to favorites. |
+| `DELETE` | `/api/attractions/favorites/:attractionId` | Bearer JWT | Remove a landmark from favorites. |
+| `GET` | `/api/hotels` | Public | List all 16 hotels. |
+| `GET` | `/api/hotels/city/:cityName` | Public | Filter hotels by city. |
+| `GET` | `/api/hotels/:id` | Public | Get a single hotel by ID. |
+| `POST` / `PATCH` / `DELETE` | `/api/hotels` / `/api/hotels/:id` | Admin JWT | Create, update, or delete hotels (with up to 5 images). |
+| `GET` / `POST` | `/api/bookings` | Bearer JWT | List user bookings or create a reservation. |
+| `PATCH` | `/api/bookings/:id/cancel` | Bearer JWT | Cancel a confirmed booking. |
+| `POST` | `/api/messages` | Public | Submit a Contact Us inquiry (`name`, `email`, `contactNumber`, `message`). |
+| `GET` | `/api/messages` | Admin JWT | List contact inquiries. |
+
+---
+
+## Project structure
+
+```text
+City_Explorer/
+├── api/
+│   └── index.js                 # Vercel serverless entry wrapping backend/server.js
+├── backend/
+│   ├── config/
+│   │   ├── database.js          # Mongoose connection + Mock Database Mode fallback
+│   │   └── multer.js            # File upload configuration
+│   ├── controllers/             # Auth, cities, attractions, hotels, bookings
+│   ├── middleware/              # JWT auth & admin role guards
+│   ├── models/                  # Mongoose schemas (User, City, Attraction, Hotel, Booking, Review, Message)
+│   ├── routes/                  # Express route modules
+│   ├── make_admin.js            # CLI script to promote an existing user to admin
+│   ├── seed.js                  # Database seeding script
+│   ├── server.js                # Express 5 app, helmet, CORS, static SPA serving
+│   └── package.json
+├── frontend/
 │   ├── src/
-│   │   ├── components/    # Reusable components
-│   │   ├── pages/         # Page components
-│   │   ├── context/       # Global state (Auth)
-│   │   ├── lib/           # API client & utilities
+│   │   ├── components/          # Cards, MainLayout, PageTransition, travel tools
+│   │   ├── context/             # AuthContext, ToastContext
+│   │   ├── lib/                 # api.js, mock.js, location.js, weather.js
+│   │   ├── pages/               # Home, Explore, PlaceDetails, Hotels, Bookings, Favorites, Contact, Auth, Admin
 │   │   ├── App.jsx
+│   │   ├── index.css
 │   │   └── main.jsx
-│   ├── vite.config.js
-│   └── tailwind.config.js
-│
-├── PROJECT_SUMMARY.md      # Complete project overview
-├── FRONTEND_GUIDE.md       # Frontend documentation
-├── API_INTEGRATION_GUIDE.md # API endpoints guide
-├── SETUP_GUIDE.md          # Detailed setup instructions
-└── README.md              # This file
+│   ├── tailwind.config.js
+│   └── package.json
+├── package.json                 # Root build/start scripts
+├── Procfile                     # Process declaration for PaaS hosts
+├── vercel.json                  # Vercel install/build config and /api rewrites
+└── README.md
 ```
 
 ---
 
-## 🔌 API Endpoints
+## Deployment (Vercel)
 
-### Authentication
-```
-POST   /api/register      Register new user
-POST   /api/login         Login (returns JWT token)
-```
+The live deployment is self-contained on Vercel:
 
-### Attractions (Protected)
-```
-GET    /api/attractions   Get all attractions
-GET    /api/attractions/favorites    Get user's favorites
-POST   /api/attractions/favorites    Add to favorites
-POST   /api/attractions/review       Add review
-GET    /api/attractions/reviews/:id  Get reviews
-```
+- **URL:** https://cityexplorer-black.vercel.app/
+- **How it works (`vercel.json`):**
+  1. Installs dependencies in both `backend/` and `frontend/`.
+  2. Runs `cd frontend && npm run build` to output `frontend/dist`.
+  3. Rewrites `/api/(.*)` to `/api/index.js` (wrapping the Express 5 app) and all other routes to `/index.html`.
+- **Important:** Do **not** set `VITE_API_URL` on Vercel unless pointing to an external backend; leaving it unset lets the frontend call `/api` on the same origin.
+
+> **Note on uploads in serverless/ephemeral hosting:** Local disk uploads saved via `multer` under `backend/uploads/` do not persist across restarts or serverless invocations. Use object storage (e.g., S3/Cloudinary/Vercel Blob) if persistent image uploads are required.
 
 ---
 
-## 🔐 How Authentication Works
+## Security
 
-```
-1. User registers → POST /api/register
-2. User logs in → POST /api/login (receives JWT token)
-3. Token stored in localStorage
-4. Every API request includes: Authorization: Bearer <token>
-5. Backend verifies token
-6. If expired → Auto logout & redirect to login
-```
+- `helmet` sets `Content-Security-Policy`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, and `Strict-Transport-Security`.
+- `cors` restricts cross-origin browser requests to `allowedOrigins` (configurable via `CORS_ORIGINS`).
+- `.gitignore` excludes `node_modules/`, `.env`, `backend/.env`, `frontend/.env.local`, and `*.log`.
+- Never commit API keys, database URIs, or JWT secrets. Set `JWT_SECRET` in production when using a real MongoDB database.
 
 ---
 
-## 📚 Documentation
+## Troubleshooting
 
-| Document | Purpose |
-|----------|---------|
-| **PROJECT_SUMMARY.md** | Complete project overview & checklist |
-| **FRONTEND_GUIDE.md** | Frontend features, structure, usage |
-| **API_INTEGRATION_GUIDE.md** | API endpoints, examples, error handling |
-| **SETUP_GUIDE.md** | Step-by-step setup & troubleshooting |
-
----
-
-## 🛠️ Tech Stack
-
-### Frontend
-- **React 18+** - UI framework
-- **Vite** - Next-gen build tool (⚡ fast)
-- **Tailwind CSS** - Utility-first styling
-- **Axios** - HTTP client
-- **React Router** - Client-side routing
-- **Framer Motion** - Smooth animations
-- **Lucide Icons** - Beautiful icons
-- **Context API** - Global state management
-
-### Backend
-- **Node.js** - JavaScript runtime
-- **Express.js** - Web framework
-- **MongoDB** - NoSQL database
-- **Mongoose** - ODM/Schema validation
-- **JWT** - Token authentication
-- **bcryptjs** - Password hashing
-- **CORS** - Cross-origin requests
-- **Dotenv** - Environment variables
+| Problem | Fix |
+|---|---|
+| `ECONNREFUSED 127.0.0.1:27017` | Expected when MongoDB isn't running locally—the backend automatically switches to Mock Database Mode. |
+| Frontend can't reach API on Vercel | Ensure `VITE_API_URL` is unset (so requests go to `/api`) and `api/index.js` + `vercel.json` rewrites are deployed. |
+| CORS error from a new origin | Add the origin to the `CORS_ORIGINS` environment variable (comma-separated). |
+| Weather shows loading/fallback | Nominatim or Open-Meteo may be rate-limited or blocked by a browser extension. |
 
 ---
 
-## 🎯 Perfect For
+## Roadmap
 
-- ✅ College projects (CSE, IT, BCA, MCA)
-- ✅ Internship assignments
-- ✅ Portfolio demonstration
-- ✅ Learning full-stack development
-- ✅ Production deployment
-- ✅ Viva presentations
+- [ ] Replace ephemeral `multer` disk uploads with persistent cloud object storage.
+- [ ] Add automated API and frontend tests (currently `backend/package.json` has no test suite).
+- [ ] Connect a managed MongoDB Atlas cluster for persistent accounts, reviews, favorites, and bookings in production.
+- [ ] Add saved multi-day itineraries synced per user account.
 
 ---
 
-## 💡 Features to Highlight in Viva
+## Project links
 
-### Architecture
-- Full MVC pattern implementation
-- Separation of concerns
-- Modular component structure
-- Reusable utilities
-
-### Security
-- JWT authentication
-- Password hashing
-- Protected API routes
-- CORS protection
-- Input validation
-
-### Performance
-- Fast builds (Vite)
-- Optimized animations
-- Efficient API calls
-- Lazy loading
-- Code splitting
-
-### UX/UI
-- Responsive design
-- Dark mode support
-- Loading states
-- Error messages
-- Smooth transitions
-
----
-
-## 🚀 Deployment
-
-### Build for Production
-
-**Frontend**:
-```bash
-cd frontend
-npm run build
-# Creates optimized dist/ folder
-```
-
-**Backend**:
-```bash
-NODE_ENV=production npm start
-```
-
-### Host On
-
-- **Frontend**: Vercel, Netlify, GitHub Pages
-- **Backend**: Heroku, Railway, AWS, DigitalOcean
-- **Database**: MongoDB Atlas (cloud)
-
----
-
-## 📋 Testing Checklist
-
-- [ ] Backend server starts on port 3000
-- [ ] Frontend dev server starts on port 5173
-- [ ] Can register new user
-- [ ] Can login with credentials
-- [ ] Token stored in localStorage
-- [ ] Attractions load on dashboard
-- [ ] Search/filter functionality works
-- [ ] Logout clears token and redirects
-- [ ] Protected routes redirect to login
-- [ ] Error messages display properly
-- [ ] Dark mode toggle works
-- [ ] Responsive on mobile (375px)
-- [ ] Responsive on tablet (768px)
-- [ ] Responsive on desktop (1920px)
-
----
-
-## 🐛 Troubleshooting
-
-### Port Already in Use
-```bash
-# Windows
-netstat -ano | findstr :3000
-taskkill /PID <PID> /F
-
-# Mac/Linux
-lsof -ti:3000 | xargs kill -9
-```
-
-### Cannot Connect to MongoDB
-- Ensure MongoDB is running
-- Check connection string in `.env`
-- Use MongoDB Atlas for cloud database
-
-### API Not Responding
-- Verify backend running on localhost:3000
-- Check VITE_API_BASE_URL in frontend
-- Open DevTools Network tab to inspect requests
-
-### Token Issues
-- Clear localStorage and re-login
-- Check JWT_SECRET in backend .env
-- Verify Authorization header format
-
----
-
-## 📞 Common Commands
-
-```bash
-# Backend
-cd backend && npm start           # Start server
-npm run dev                        # Start with nodemon
-
-# Frontend
-cd frontend && npm run dev        # Dev server
-npm run build                     # Production build
-npm run preview                   # Preview build
-
-# All dependencies
-npm install                       # Install all packages
-npm update                        # Update packages
-npm list                          # List installed packages
-npm audit                         # Security check
-```
-
----
-
-## 📖 Code Examples
-
-### Login API Call
-```javascript
-import { authApi } from './lib/api';
-
-const response = await authApi.login({
-  email: "user@example.com",
-  password: "password123"
-});
-
-localStorage.setItem("token", response.data.token);
-```
-
-### Protected Route
-```javascript
-import { useAuth } from './context/AuthContext';
-import { Navigate } from 'react-router-dom';
-
-export default function ProtectedPage() {
-  const { isLoggedIn } = useAuth();
-  
-  if (!isLoggedIn) return <Navigate to="/login" />;
-  
-  return <div>Protected Content</div>;
-}
-```
-
-### API with Token
-```javascript
-// Token automatically added by axios interceptor
-const response = await attractionApi.list();
-// Equivalent to:
-// GET /api/attractions
-// Authorization: Bearer <token>
-```
-
----
-
-## 🌟 What Makes This Project Great
-
-1. **Complete Solution** - Everything works end-to-end
-2. **Professional Code** - Industry-standard practices
-3. **Well Documented** - 4 comprehensive guides
-4. **Scalable Design** - Easy to extend with features
-5. **Production Ready** - Can be deployed immediately
-6. **Learning Resource** - Perfect for understanding full-stack
-7. **Demo Friendly** - Great for viva presentations
-8. **Responsive** - Works on all devices
-
----
-
-## 📝 Environment Variables
-
-### Backend (.env)
-```env
-PORT=3000
-MONGODB_URI=mongodb://localhost:27017/city-explorer
-JWT_SECRET=your_super_secret_key_change_this
-NODE_ENV=development
-```
-
-### Frontend (.env.local) - Optional
-```env
-VITE_API_BASE_URL=http://localhost:3000/api
-```
-
----
-
-## ✅ Status
-
-| Component | Status |
-|-----------|--------|
-| Frontend UI | ✅ Complete |
-| Authentication | ✅ Complete |
-| API Integration | ✅ Complete |
-| Backend Routes | ✅ Complete |
-| Database Models | ✅ Complete |
-| Error Handling | ✅ Complete |
-| Responsive Design | ✅ Complete |
-| Documentation | ✅ Complete |
-
----
-
-## 🎓 Learning Outcomes
-
-After this project, you'll understand:
-- ✅ React functional components & hooks
-- ✅ Context API for state management
-- ✅ React Router for navigation
-- ✅ JWT authentication flow
-- ✅ Express.js API development
-- ✅ MongoDB schema design
-- ✅ Axios HTTP client
-- ✅ Tailwind CSS styling
-- ✅ Responsive web design
-- ✅ Full-stack development
-
----
-
-## 🤝 Contributing
-
-This is a learning project. Feel free to:
-- Add new features
-- Improve UI/UX
-- Optimize performance
-- Fix bugs
-- Enhance documentation
-
----
-
-## 📄 License
-
-This project is open source and available for educational purposes.
-
----
-
-## 🎉 Ready to Go!
-
-Everything is set up and ready to run. Just follow the Quick Start section above.
-
-**Happy coding! 🚀**
-
----
-
-## 📞 Quick Reference
-
-```bash
-# One-liner for both servers (requires pm2 or similar)
-npm start && cd frontend && npm run dev
-
-# Manual setup (recommended)
-Terminal 1: cd backend && npm start
-Terminal 2: cd frontend && npm run dev
-Terminal 3: Browser → http://localhost:5173
-```
-
----
-
-**Made with ❤️ for your success! 🏆**
+- **Live application:** https://cityexplorer-black.vercel.app/
+- **GitHub repository:** https://github.com/sameer727/City_Explorer
+- **Issue tracker:** https://github.com/sameer727/City_Explorer/issues
