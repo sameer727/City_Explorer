@@ -5,50 +5,71 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Nunito', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['Fredoka', 'Nunito', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Fraunces', 'Georgia', 'ui-serif', 'serif']
       },
       colors: {
-        brand: {
-          ink: '#1E1B4B',
-          accent: '#FF65B2',
-          accentDeep: '#E11D48',
-          warm: '#FBBF24',
-          bg: '#F0F5FF',
-          card: '#FFFFFF',
-          success: '#34D399',
-          error: '#F87171'
+        canvas: '#F6F3EA',
+        forest: {
+          DEFAULT: '#334C3B',
+          hover: '#273B2E',
+          light: '#EBF0EC',
+          soft: '#DDE5DF'
         },
-        cartoon: {
-          pink: '#FF65B2',
-          pinkSoft: '#FFE4F2',
-          blue: '#38BDF8',
-          blueSoft: '#E0F2FE',
-          mint: '#34D399',
-          mintSoft: '#D1FAE5',
-          yellow: '#FBBF24',
-          yellowSoft: '#FEF3C7',
-          purple: '#A855F7',
-          purpleSoft: '#F3E8FF',
-          orange: '#FB923C',
-          dark: '#1E1B4B',
-          canvas: '#F4F7FE'
+        sage: {
+          DEFAULT: '#A8B8A0',
+          light: '#E8EDE6',
+          muted: '#8FA286'
+        },
+        mustard: {
+          DEFAULT: '#E8BD60',
+          light: '#FBF3DE',
+          deep: '#C99B34'
+        },
+        clay: {
+          DEFAULT: '#C77C62',
+          light: '#F8ECE8',
+          deep: '#A86148'
+        },
+        ink: {
+          DEFAULT: '#26332B',
+          muted: '#777D73',
+          subtle: '#9AA096'
+        },
+        sand: {
+          DEFAULT: '#E5E1D7',
+          strong: '#D5CFC1',
+          soft: '#EFECE3'
+        },
+        night: {
+          bg: '#141915',
+          surface: '#1C231D',
+          elevated: '#242C25',
+          border: '#2F3A31',
+          text: '#F2EFE6',
+          muted: '#9FA89C'
+        },
+        // Backward-compatible aliases mapped to editorial tokens
+        brand: {
+          ink: '#26332B',
+          accent: '#334C3B',
+          accentDeep: '#273B2E',
+          warm: '#E8BD60',
+          bg: '#F6F3EA',
+          card: '#FFFFFF',
+          success: '#334C3B',
+          error: '#B55342'
         }
       },
       boxShadow: {
-        soft: '0 12px 30px rgba(30, 27, 75, 0.06)',
-        clay: '0 10px 0 #1E1B4B, 0 15px 25px rgba(30, 27, 75, 0.15)',
-        claySm: '0 5px 0 #1E1B4B, 0 8px 15px rgba(30, 27, 75, 0.1)',
-        clayPink: '0 8px 0 #DB2777, 0 12px 20px rgba(219, 39, 119, 0.2)',
-        clayBlue: '0 8px 0 #0284C7, 0 12px 20px rgba(2, 132, 199, 0.2)',
-        clayYellow: '0 8px 0 #D97706, 0 12px 20px rgba(217, 119, 6, 0.2)',
-        clayMint: '0 8px 0 #059669, 0 12px 20px rgba(5, 150, 105, 0.2)',
-        clayPurple: '0 8px 0 #7E22CE, 0 12px 20px rgba(126, 34, 206, 0.2)',
-        glow: '0 0 0 5px rgba(255, 101, 178, 0.3)'
+        soft: '0 2px 12px rgba(38, 51, 43, 0.05)',
+        card: '0 4px 20px rgba(38, 51, 43, 0.06)',
+        elevated: '0 12px 32px rgba(38, 51, 43, 0.10)',
+        marker: '0 6px 18px rgba(38, 51, 43, 0.24)'
       },
       borderRadius: {
-        '4xl': '2.5rem',
-        '5xl': '3rem'
+        card: '20px',
+        btn: '12px'
       }
     }
   },

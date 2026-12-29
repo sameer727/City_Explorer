@@ -5,5 +5,16 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          leaflet: ['leaflet'],
+          motion: ['framer-motion'],
+          vendor: ['react', 'react-dom', 'react-router-dom', 'axios']
+        }
+      }
+    }
   }
 });

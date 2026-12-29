@@ -1,81 +1,113 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Loader2, MapPinned, Navigation, X, Sparkles, Star, MapPin, Calculator, Compass, Layers, Backpack, MessageSquare, Dices, Landmark } from 'lucide-react';
+import {
+  Map as MapIcon,
+  List,
+  Navigation,
+  Loader2,
+  X,
+  Star,
+  MapPin,
+  Heart,
+  Plus,
+  ArrowUpRight,
+  Compass,
+  Calculator,
+  Backpack,
+  MessageSquare,
+  Dices
+} from 'lucide-react';
 import { attractionApi, cityApi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { categories, countries } from '../lib/mock';
+import { getAttractionCoords, getCityCoords } from '../lib/coordinates';
+import { getDistanceKm } from '../lib/location';
+import InteractiveMap from '../components/InteractiveMap';
+import SearchBar from '../components/SearchBar';
+import FilterChips from '../components/FilterChips';
 import AttractionCard from '../components/AttractionCard';
 import CityCard from '../components/CityCard';
 import SkeletonCard from '../components/SkeletonCard';
-import PageTransition from '../components/PageTransition';
-import TripBudgetCalculator from '../components/TripBudgetCalculator';
-import ItineraryGenerator from '../components/ItineraryGenerator';
+import AddToTripModal from '../components/AddToTripModal';
 import CitySurvivalGuide from '../components/CitySurvivalGuide';
+import ItineraryGenerator from '../components/ItineraryGenerator';
+import TripBudgetCalculator from '../components/TripBudgetCalculator';
 import PackingListGenerator from '../components/PackingListGenerator';
 import LocalLingoTranslator from '../components/LocalLingoTranslator';
 import SurpriseDestinationSpinner from '../components/SurpriseDestinationSpinner';
-import { countries, categories, cityImage, pseudoRating } from '../lib/mock';
-import { getDistanceKm } from '../lib/location';
-import { fetchCoordinatesForAttraction } from '../lib/weather';
 
-const VALID_TABS = new Set(['cities', 'landmarks', 'itinerary', 'budget', 'packing', 'lingo', 'spinner']);
+const VALID_MODES = new Set(['places', 'cities', 'tools']);
+const VALID_TOOLS = new Set(['itinerary', 'budget', 'packing', 'lingo', 'spinner']);
 
 export default function ExploreCitiesPage() {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
   const toast = useToast();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const initialTab = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState(VALID_TABS.has(initialTab) ? initialTab : 'cities');
+  const initialMode = initialTab === 'cities' || initialTab === 'tools' ? initialTab : 'places';
+  const initialTool = VALID_TOOLS.has(searchParams.get('tool')) ? searchParams.get('tool') : 'itinerary';
+  const initialCategory = searchParams.get('category') || 'All';
+  const initialView = searchParams.get('view') === 'map' ? 'map' : 'list';
+
+  const [mode, setMode] = useState(VALID_MODES.has(initialMode) ? initialMode : 'places');
+  const [activeTool, setActiveTool] = useState(initialTool);
+  const [mobileView, setMobileView] = useState(initialView);
 
   const [cities, setCities] = useState([]);
   const [attractions, setAttractions] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadingAttractions, setLoadingAttractions] = useState(true);
 
   const [search, setSearch] = useState(searchParams.get('search') || '');
+  const [category, setCategory] = useState(categories.includes(initialCategory) ? initialCategory : 'All');
   const [country, setCountry] = useState('All');
-  const [tier, setTier] = useState('All');
-  const [landmarkCategory, setLandmarkCategory] = useState('All');
+  const [sortBy, setSortBy] = useState('recommended');
 
   const [userLocation, setUserLocation] = useState(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
-  const [nearbyAttractions, setNearbyAttractions] = useState([]);
-  const [lightboxCity, setLightboxCity] = useState(null);
 
+  const [selectedId, setSelectedId] = useState(null);
+  const [tripModalPlace, setTripModalPlace] = useState(null);
+  const cardRefs = useRef(new Map());
+
+  // Sync URL query changes
   useEffect(() => {
     const q = searchParams.get('search');
     if (q !== null) setSearch(q);
-    const t = searchParams.get('tab');
-    if (t && VALID_TABS.has(t)) setActiveTab(t);
+    const tab = searchParams.get('tab');
+    if (tab && VALID_MODES.has(tab)) setMode(tab);
+    const cat = searchParams.get('category');
+    if (cat && categories.includes(cat)) setCategory(cat);
+    const tool = searchParams.get('tool');
+    if (tool && VALID_TOOLS.has(tool)) setActiveTool(tool);
+    if (searchParams.get('view') === 'map') setMobileView('map');
   }, [searchParams]);
 
+  // Fetch data
   useEffect(() => {
-    if (!lightboxCity) return;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setLightboxCity(null);
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [citiesRes, attrsRes] = await Promise.all([
+          cityApi.list().catch(() => ({ data: [] })),
+          attractionApi.list().catch(() => ({ data: [] }))
+        ]);
+        if (!cancelled) {
+          setCities(citiesRes.data || []);
+          setAttractions(attrsRes.data || []);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxCity]);
-
-  useEffect(() => {
-    cityApi
-      .list()
-      .then((response) => setCities(response.data || []))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    attractionApi
-      .list()
-      .then((response) => setAttractions(response.data || []))
-      .catch(() => setAttractions([]))
-      .finally(() => setLoadingAttractions(false));
+    load();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -85,9 +117,43 @@ export default function ExploreCitiesPage() {
     }
     attractionApi
       .favorites()
-      .then((response) => setFavorites((response.data || []).map((f) => f._id)))
+      .then((res) => setFavorites((res.data || []).map((f) => f._id)))
       .catch(() => {});
   }, [isLoggedIn]);
+
+  const handleUseMyLocation = useCallback(() => {
+    if (!navigator.geolocation) {
+      setLocationError('Your browser does not support geolocation.');
+      return;
+    }
+    setLocating(true);
+    setLocationError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLocation({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude
+        });
+        setSortBy('nearest');
+        setLocating(false);
+        toast.success('Location detected. Sorted by nearest.');
+      },
+      () => {
+        setLocationError('Location access declined. You can continue searching manually.');
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }, [toast]);
+
+  useEffect(() => {
+    if (searchParams.get('autoLocate') === '1' && !userLocation && !locating) {
+      handleUseMyLocation();
+      const next = new URLSearchParams(searchParams);
+      next.delete('autoLocate');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, userLocation, locating, handleUseMyLocation]);
 
   const handleToggleFavorite = async (attractionId, isCurrentlySaved) => {
     if (!isLoggedIn) {
@@ -99,100 +165,127 @@ export default function ExploreCitiesPage() {
       if (isCurrentlySaved) {
         await attractionApi.removeFavorite(attractionId);
         setFavorites((prev) => prev.filter((id) => id !== attractionId));
-        toast.info('Removed from wishlist.');
+        toast.info('Removed from saved places.');
       } else {
         await attractionApi.addFavorite(attractionId);
         setFavorites((prev) => [...new Set([...prev, attractionId])]);
-        toast.success('Saved to wishlist!');
+        toast.success('Saved to your wishlist.');
       }
     } catch {
-      toast.error('Could not update wishlist.');
+      toast.error('Could not update saved places.');
     }
   };
 
-  const handleUseMyLocation = () => {
-    if (!navigator.geolocation) {
-      setLocationError('Your browser does not support geolocation.');
-      return;
+  // Enrich places with real coordinates & optional distance
+  const filteredPlaces = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = attractions
+      .map((attr) => {
+        const coords = getAttractionCoords(attr);
+        const distanceKm = userLocation && coords
+          ? getDistanceKm(userLocation.latitude, userLocation.longitude, coords.lat, coords.lng)
+          : undefined;
+        return { ...attr, coords, distanceKm };
+      })
+      .filter((attr) => {
+        const matchSearch =
+          !q ||
+          `${attr.name} ${attr.cityName} ${attr.description} ${attr.category || ''}`
+            .toLowerCase()
+            .includes(q);
+        const matchCat = category === 'All' || (attr.category || '').toLowerCase() === category.toLowerCase();
+        return matchSearch && matchCat;
+      });
+
+    if (sortBy === 'rating') {
+      list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+    } else if (sortBy === 'name') {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortBy === 'nearest' && userLocation) {
+      list.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
     }
 
-    setLocating(true);
-    setLocationError('');
+    return list;
+  }, [attractions, search, category, sortBy, userLocation]);
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setUserLocation({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude
-        });
-        setLocating(false);
-        toast.success('Location detected! Showing nearest spots.');
-      },
-      () => {
-        setLocationError('Unable to fetch location. Please allow location access.');
-        setLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  };
+  const filteredCities = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = cities
+      .map((city) => {
+        const coords = getCityCoords(city.cityName);
+        const distanceKm = userLocation && coords
+          ? getDistanceKm(userLocation.latitude, userLocation.longitude, coords.lat, coords.lng)
+          : undefined;
+        return { ...city, coords, distanceKm };
+      })
+      .filter((city) => {
+        const matchSearch =
+          !q || `${city.cityName} ${city.country || ''} ${city.description}`.toLowerCase().includes(q);
+        const matchCountry = country === 'All' || city.country === country;
+        return matchSearch && matchCountry;
+      });
 
-  useEffect(() => {
-    if (!userLocation || !attractions.length) {
-      setNearbyAttractions([]);
-      return;
+    if (sortBy === 'name') {
+      list.sort((a, b) => a.cityName.localeCompare(b.cityName));
+    } else if (sortBy === 'nearest' && userLocation) {
+      list.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
     }
 
-    let cancelled = false;
-    const buildNearby = async () => {
-      const mapped = await Promise.all(
-        attractions.map(async (attr) => {
-          const point = await fetchCoordinatesForAttraction(attr);
-          if (!point) return null;
-          return {
-            ...attr,
-            distanceKm: getDistanceKm(
-              userLocation.latitude,
-              userLocation.longitude,
-              point.latitude,
-              point.longitude
-            )
-          };
-        })
-      );
+    return list;
+  }, [cities, search, country, sortBy, userLocation]);
 
-      const sorted = mapped.filter(Boolean).sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 6);
-      if (!cancelled) setNearbyAttractions(sorted);
-    };
+  // Unified items passed to InteractiveMap
+  const mapItems = useMemo(() => {
+    if (mode === 'cities') {
+      return filteredCities
+        .filter((c) => c.coords)
+        .map((c) => ({
+          id: c._id,
+          type: 'city',
+          name: c.cityName,
+          subtitle: c.country || 'India',
+          description: c.description,
+          imageUrl: c.imageUrl,
+          tier: c.tier,
+          lat: c.coords.lat,
+          lng: c.coords.lng,
+          raw: c
+        }));
+    }
+    return filteredPlaces
+      .filter((p) => p.coords)
+      .map((p) => ({
+        id: p._id,
+        type: 'place',
+        name: p.name,
+        subtitle: p.cityName,
+        category: p.category,
+        rating: p.rating,
+        description: p.description,
+        imageUrl: p.imageUrl,
+        lat: p.coords.lat,
+        lng: p.coords.lng,
+        raw: p
+      }));
+  }, [mode, filteredCities, filteredPlaces]);
 
-    buildNearby();
-    return () => { cancelled = true; };
-  }, [attractions, userLocation]);
+  const selectedMapItem = useMemo(
+    () => mapItems.find((item) => item.id === selectedId) || null,
+    [mapItems, selectedId]
+  );
 
-  const filtered = useMemo(() => {
-    return cities.filter((city) => {
-      const bySearch = `${city.cityName} ${city.description}`.toLowerCase().includes(search.toLowerCase());
-      const byCountry = country === 'All' || city.country === country;
-      const byTier = tier === 'All' || city.tier === tier;
-      return bySearch && byCountry && byTier;
-    });
-  }, [cities, search, country, tier]);
+  // Sync card scroll when marker clicked
+  const handleMarkerSelect = useCallback((item) => {
+    setSelectedId(item.id);
+    const el = cardRefs.current.get(item.id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, []);
 
-  const filteredAttractions = useMemo(() => {
-    return attractions.filter((attr) => {
-      const bySearch = `${attr.name} ${attr.cityName} ${attr.description}`
-        .toLowerCase()
-        .includes(search.toLowerCase());
-      const byCat = landmarkCategory === 'All' || attr.category?.toLowerCase() === landmarkCategory.toLowerCase();
-      return bySearch && byCat;
-    });
-  }, [attractions, search, landmarkCategory]);
-
-  const cityAttractions = useMemo(() => {
-    if (!lightboxCity) return [];
-    return attractions.filter(
-      (a) => a.cityName?.toLowerCase() === lightboxCity.cityName?.toLowerCase()
-    );
-  }, [attractions, lightboxCity]);
+  const handleCardSelect = useCallback((id) => {
+    setSelectedId(id);
+  }, []);
 
   const activeCityName = useMemo(() => {
     if (!search.trim()) return 'Mumbai';
@@ -200,377 +293,478 @@ export default function ExploreCitiesPage() {
     return match ? match.cityName : search.trim();
   }, [cities, search]);
 
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setSelectedId(null);
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', nextMode);
+    setSearchParams(next, { replace: true });
+  };
+
+  // Tools View (full-width editorial container)
+  if (mode === 'tools') {
+    const toolTabs = [
+      { id: 'itinerary', label: 'Itinerary builder', icon: Compass },
+      { id: 'budget', label: 'Budget calculator', icon: Calculator },
+      { id: 'packing', label: 'Packing checklist', icon: Backpack },
+      { id: 'lingo', label: 'Street lingo', icon: MessageSquare },
+      { id: 'spinner', label: 'Destination spinner', icon: Dices }
+    ];
+
+    return (
+      <div className="mx-auto max-w-[1200px] px-4 py-8 text-left sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-sand pb-6 dark:border-night-border">
+          <div>
+            <h1 className="font-display text-3xl font-normal text-ink sm:text-4xl dark:text-night-text">
+              Travel planning tools
+            </h1>
+            <p className="mt-1.5 text-sm text-ink-muted dark:text-night-muted">
+              Plan itineraries, estimate costs, prepare checklists, and check local essentials.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <CitySurvivalGuide cityName={activeCityName} />
+            <button type="button" onClick={() => switchMode('places')} className="btn-secondary">
+              Back to map
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-6 flex gap-2 overflow-x-auto pb-2 scrollbar-none">
+          {toolTabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTool === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTool(tab.id)}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition ${
+                  active
+                    ? 'bg-forest text-white dark:bg-mustard dark:text-ink'
+                    : 'border border-sand bg-white text-ink-muted hover:text-ink dark:border-night-border dark:bg-night-surface dark:text-night-muted'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-4">
+          {activeTool === 'itinerary' && <ItineraryGenerator selectedCity={activeCityName} />}
+          {activeTool === 'budget' && <TripBudgetCalculator defaultCity={activeCityName} />}
+          {activeTool === 'packing' && <PackingListGenerator />}
+          {activeTool === 'lingo' && <LocalLingoTranslator currentCity={activeCityName} />}
+          {activeTool === 'spinner' && <SurpriseDestinationSpinner />}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <>
-      {/* Cartoon City Details Lightbox Modal */}
-      <AnimatePresence>
-        {lightboxCity && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
-            onClick={() => setLightboxCity(null)}
+    <div className="flex flex-col lg:h-[calc(100vh-72px)] lg:flex-row lg:overflow-hidden">
+      <AddToTripModal place={tripModalPlace} onClose={() => setTripModalPlace(null)} />
+
+      {/* Mobile List / Map Switcher */}
+      <div className="sticky top-[72px] z-30 flex items-center justify-between gap-3 border-b border-sand bg-canvas px-4 py-2.5 lg:hidden dark:border-night-border dark:bg-night-bg">
+        <div className="flex rounded-[12px] border border-sand bg-white p-1 dark:border-night-border dark:bg-night-surface">
+          <button
+            type="button"
+            onClick={() => setMobileView('list')}
+            className={`inline-flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-xs font-medium ${
+              mobileView === 'list' ? 'bg-forest text-white' : 'text-ink-muted dark:text-night-muted'
+            }`}
           >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label={`${lightboxCity.cityName} details`}
-              initial={{ scale: 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.94, opacity: 0 }}
-              transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-              className="w-full max-w-2xl max-h-[90vh] bg-white dark:bg-slate-950 rounded-[2.5rem] border-4 border-[#1E1B4B] shadow-clay overflow-y-auto text-left"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Cover Image */}
-              <div className="relative h-64 overflow-hidden border-b-4 border-[#1E1B4B]">
-                <img
-                  src={lightboxCity.imageUrl || cityImage(lightboxCity.cityName)}
-                  alt={lightboxCity.cityName}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#1E1B4B]/85 via-transparent to-transparent" />
+            <List className="h-3.5 w-3.5" />
+            List
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileView('map')}
+            className={`inline-flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-xs font-medium ${
+              mobileView === 'map' ? 'bg-forest text-white' : 'text-ink-muted dark:text-night-muted'
+            }`}
+          >
+            <MapIcon className="h-3.5 w-3.5" />
+            Map
+          </button>
+        </div>
 
-                <button
-                  type="button"
-                  aria-label="Close city details"
-                  onClick={() => setLightboxCity(null)}
-                  className="absolute right-4 top-4 bg-white/90 dark:bg-slate-900 text-[#1E1B4B] dark:text-white p-2 rounded-full border-2 border-[#1E1B4B] hover:bg-cartoon-pink hover:text-white transition cartoon-btn"
-                >
-                  <X className="h-5 w-5" />
-                </button>
+        <button
+          type="button"
+          onClick={() => switchMode('tools')}
+          className="text-xs font-medium text-forest hover:underline dark:text-mustard"
+        >
+          Planning tools
+        </button>
+      </div>
 
-                <div className="absolute bottom-4 left-6 text-white">
-                  <span className="bg-cartoon-yellow text-[#1E1B4B] px-3 py-1 rounded-full text-xs font-black uppercase border-2 border-[#1E1B4B] shadow-sm">
-                    {lightboxCity.tier || 'Tier 1'} ⭐
-                  </span>
-                  <h3 className="font-display text-3xl font-black mt-2 flex items-center gap-2">
-                    {lightboxCity.cityName}
-                  </h3>
-                  <p className="text-xs font-bold text-sky-200 flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-cartoon-pink" /> {lightboxCity.country || 'India'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Modal Body */}
-              <div className="p-6 space-y-6">
-                <div>
-                  <h4 className="font-display font-black text-lg text-[#1E1B4B] dark:text-white mb-2">
-                    Destination Overview 🌴
-                  </h4>
-                  <p className="text-xs font-bold text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {lightboxCity.description}
-                  </p>
-                </div>
-
-                {/* Famous Landmarks in City */}
-                <div>
-                  <h4 className="font-display font-black text-lg text-[#1E1B4B] dark:text-white mb-3 flex items-center justify-between">
-                    <span>Famous Landmarks 🏰</span>
-                    <span className="text-xs font-bold text-cartoon-pink tabular-nums">
-                      {cityAttractions.length} Places Found
-                    </span>
-                  </h4>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {cityAttractions.length > 0 ? (
-                      cityAttractions.map((attr) => (
-                        <button
-                          key={attr._id}
-                          type="button"
-                          onClick={() => {
-                            setLightboxCity(null);
-                            navigate(`/places/${attr._id}`);
-                          }}
-                          className="w-full text-left p-3 bg-slate-50 dark:bg-slate-900 rounded-2xl border-2 border-[#1E1B4B] flex items-center gap-3 cursor-pointer hover:bg-cartoon-blueSoft dark:hover:bg-slate-800 transition cartoon-card"
-                        >
-                          <img
-                            src={attr.imageUrl}
-                            alt={attr.name}
-                            className="w-12 h-12 rounded-xl object-cover border-2 border-[#1E1B4B] shrink-0"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <h5 className="font-display font-black text-xs text-[#1E1B4B] dark:text-white truncate">
-                              {attr.name}
-                            </h5>
-                            <span className="text-[10px] font-bold text-slate-500 flex items-center gap-1 tabular-nums">
-                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {attr.rating || pseudoRating(attr._id)}
-                            </span>
-                          </div>
-                        </button>
-                      ))
-                    ) : (
-                      <p className="text-xs font-bold text-slate-400 col-span-2">
-                        No attractions listed for this city yet.
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Modal Buttons */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t-2 border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearch(lightboxCity.cityName);
-                      setLightboxCity(null);
-                      setActiveTab('itinerary');
-                    }}
-                    className="flex-1 py-3 px-4 rounded-full bg-cartoon-blue text-white font-display font-black text-xs border-2 border-[#1E1B4B] shadow-clayBlue cartoon-btn"
-                  >
-                    Build {lightboxCity.cityName} Itinerary 🧭
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLightboxCity(null);
-                      navigate(`/hotels?search=${encodeURIComponent(lightboxCity.cityName)}`);
-                    }}
-                    className="flex-1 py-3 px-4 rounded-full bg-cartoon-yellow text-[#1E1B4B] font-display font-black text-xs border-2 border-[#1E1B4B] shadow-clayYellow cartoon-btn"
-                  >
-                    Find Hotel Stays 🏨
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <PageTransition>
-        <div className="text-left my-2">
-          {/* Header Title & SOS Guide */}
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      {/* Left Panel: Search, Filters & Listings (38–40% on desktop) */}
+      <section
+        aria-label="Destination listings"
+        className={`flex flex-col border-sand bg-canvas lg:h-full lg:w-[40%] lg:min-w-[400px] lg:max-w-[560px] lg:border-r dark:border-night-border dark:bg-night-bg ${
+          mobileView === 'map' ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
+        {/* Fixed Filter Header */}
+        <div className="shrink-0 space-y-3.5 border-b border-sand px-4 py-5 text-left sm:px-6 dark:border-night-border">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <span className="text-xs font-black uppercase tracking-wider text-cartoon-pink">
-                City Explorer Suite 🗺️
-              </span>
-              <h1 className="font-display text-3xl sm:text-4xl font-black text-[#1E1B4B] dark:text-white mt-1 flex items-center gap-2">
-                Explore Cities & Travel Tools <Sparkles className="h-6 w-6 text-cartoon-yellow" />
+              <h1 className="font-display text-2xl font-normal text-ink sm:text-[28px] dark:text-night-text">
+                Explore Your City
               </h1>
+              <p className="mt-0.5 text-xs text-ink-muted dark:text-night-muted tabular-nums">
+                {mode === 'places'
+                  ? `${filteredPlaces.length} ${filteredPlaces.length === 1 ? 'place' : 'places'} on map`
+                  : `${filteredCities.length} ${filteredCities.length === 1 ? 'city' : 'cities'} on map`}
+              </p>
             </div>
 
-            <CitySurvivalGuide cityName={activeCityName} />
+            <button
+              type="button"
+              onClick={handleUseMyLocation}
+              disabled={locating}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-[10px] border border-sand bg-white px-3 py-1.5 text-xs font-medium text-ink transition hover:border-forest/40 hover:text-forest disabled:opacity-60 dark:border-night-border dark:bg-night-surface dark:text-night-text"
+            >
+              {locating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Navigation className="h-3.5 w-3.5 text-clay" />
+              )}
+              {userLocation ? 'Near me' : 'Locate'}
+            </button>
           </div>
 
-          {/* Useful Tool Tabs Switcher */}
-          <div className="flex items-center gap-2.5 mb-6 overflow-x-auto scrollbar-none pb-2">
-            {[
-              { id: 'cities', label: 'Cities Directory 🏙️', icon: Layers, activeClass: 'bg-cartoon-pink text-white shadow-clayPink' },
-              { id: 'landmarks', label: 'All Landmarks 🏰', icon: Landmark, activeClass: 'bg-cartoon-purple text-white shadow-clayPurple' },
-              { id: 'itinerary', label: 'AI Itinerary 🧭', icon: Compass, activeClass: 'bg-cartoon-blue text-white shadow-clayBlue' },
-              { id: 'budget', label: 'Budget Calculator 💰', icon: Calculator, activeClass: 'bg-cartoon-yellow text-[#1E1B4B] shadow-clayYellow' },
-              { id: 'packing', label: 'Packing Checklist 🎒', icon: Backpack, activeClass: 'bg-cartoon-purple text-white shadow-clayPurple' },
-              { id: 'lingo', label: 'Street Lingo 🗣️', icon: MessageSquare, activeClass: 'bg-amber-400 text-[#1E1B4B] shadow-clayYellow' },
-              { id: 'spinner', label: 'Surprise Me! 🎲', icon: Dices, activeClass: 'bg-cartoon-mint text-[#1E1B4B] shadow-clayMint' }
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const isSelected = activeTab === tab.id;
-              return (
+          {locationError && (
+            <p className="rounded-[10px] border border-clay/30 bg-clay-light px-3 py-2 text-xs text-clay-deep dark:bg-clay/10 dark:text-clay">
+              {locationError}
+            </p>
+          )}
+
+          {/* Mode Toggle + Search */}
+          <div className="flex items-center gap-2">
+            <div className="flex shrink-0 rounded-[12px] border border-sand bg-white p-1 dark:border-night-border dark:bg-night-surface">
+              {[
+                { id: 'places', label: 'Places' },
+                { id: 'cities', label: 'Cities' },
+                { id: 'tools', label: 'Tools' }
+              ].map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`cartoon-btn px-4 py-2 rounded-full font-display font-black text-xs border-2 border-[#1E1B4B] flex items-center gap-1.5 shrink-0 ${
-                    isSelected
-                      ? tab.activeClass
-                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                  onClick={() => switchMode(tab.id)}
+                  className={`rounded-[8px] px-3 py-1.5 text-xs font-medium transition ${
+                    mode === tab.id
+                      ? 'bg-forest text-white'
+                      : 'text-ink-muted hover:text-ink dark:text-night-muted dark:hover:text-night-text'
                   }`}
                 >
-                  <Icon className="h-4 w-4" /> {tab.label}
+                  {tab.label}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+
+            <SearchBar
+              value={search}
+              onChange={(val) => {
+                setSearch(val);
+                setSelectedId(null);
+              }}
+              placeholder={mode === 'places' ? 'Search places or cities...' : 'Search cities...'}
+              className="flex-1 py-2"
+              ariaLabel={mode === 'places' ? 'Search places' : 'Search cities'}
+            />
           </div>
 
-          {/* TAB 1: Cities Directory */}
-          {activeTab === 'cities' && (
-            <>
-              {/* Location Card */}
-              <div className="p-5 rounded-[2.2rem] bg-white dark:bg-slate-950 border-3 border-[#1E1B4B] shadow-soft mb-8">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="font-display font-black text-sm text-[#1E1B4B] dark:text-white flex items-center gap-2">
-                    <MapPinned className="h-5 w-5 text-cartoon-pink" /> Nearby Tourist Spots 📍
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={handleUseMyLocation}
-                    disabled={locating}
-                    className="cartoon-btn inline-flex items-center gap-2 rounded-full bg-cartoon-blue px-4 py-2 text-xs font-display font-black text-white border-2 border-[#1E1B4B] shadow-clayBlue disabled:opacity-60"
-                  >
-                    {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />}
-                    {locating ? 'Locating...' : userLocation ? 'Location Enabled 🛰️' : 'Use My Location 📍'}
-                  </button>
-                </div>
-
-                {locationError && <p className="mt-2 text-xs font-bold text-rose-500">{locationError}</p>}
-
-                <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {loadingAttractions ? (
-                    Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)
-                  ) : !userLocation ? (
-                    <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border-2 border-[#1E1B4B] font-bold text-xs text-slate-500 dark:text-slate-400 md:col-span-3">
-                      Enable location access to see the nearest tourist spots around you! 🗺️
-                    </div>
-                  ) : nearbyAttractions.length ? (
-                    nearbyAttractions.map((attr) => (
-                      <AttractionCard
-                        key={attr._id}
-                        attraction={attr}
-                        distanceKm={attr.distanceKm}
-                        saved={isLoggedIn ? favorites.includes(attr._id) : undefined}
-                        onSave={isLoggedIn ? handleToggleFavorite : undefined}
-                      />
-                    ))
-                  ) : (
-                    <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border-2 border-[#1E1B4B] font-bold text-xs text-slate-500 dark:text-slate-400 md:col-span-3">
-                      No nearby places found right now.
-                    </div>
-                  )}
-                </div>
+          {/* Category Chips (Places mode) or Country + Sort (Cities mode) */}
+          {mode === 'places' ? (
+            <div className="space-y-2">
+              <FilterChips
+                options={categories}
+                value={category}
+                onChange={(val) => {
+                  setCategory(val);
+                  setSelectedId(null);
+                }}
+              />
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle dark:text-night-muted">
+                  Sorted by
+                </span>
+                <select
+                  aria-label="Sort results"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="rounded-[10px] border border-sand bg-white px-2.5 py-1 text-xs font-medium text-ink focus:border-forest focus:outline-none dark:border-night-border dark:bg-night-surface dark:text-night-text"
+                >
+                  <option value="recommended">Recommended</option>
+                  <option value="rating">Highest rated</option>
+                  <option value="name">Name A–Z</option>
+                  {userLocation && <option value="nearest">Nearest</option>}
+                </select>
               </div>
-
-              {/* Search Filter Controls Bar */}
-              <div className="p-4 rounded-[2.2rem] bg-[#E0F2FE] dark:bg-slate-950 border-3 border-[#1E1B4B] shadow-soft mb-8">
-                <div className="grid gap-3 lg:grid-cols-[1fr_auto_auto]">
-                  <input
-                    type="text"
-                    placeholder="Search city name or description..."
-                    aria-label="Search cities"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#1E1B4B] font-bold text-xs focus:outline-none dark:text-white"
-                  />
-
-                  <div className="flex gap-2">
-                    <select
-                      aria-label="Filter by country"
-                      value={country}
-                      onChange={(e) => setCountry(e.target.value)}
-                      className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#1E1B4B] font-display font-black text-xs text-[#1E1B4B] dark:text-white"
-                    >
-                      {countries.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-
-                    <select
-                      aria-label="Filter by city tier"
-                      value={tier}
-                      onChange={(e) => setTier(e.target.value)}
-                      className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#1E1B4B] font-display font-black text-xs text-[#1E1B4B] dark:text-white"
-                    >
-                      {['All', 'Tier 1', 'Tier 2', 'Tier 3', 'Tier 4'].map((t) => <option key={t} value={t}>{t}</option>)}
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Cities Directory Grid */}
-              <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-                {loading ? (
-                  Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} tall />)
-                ) : filtered.length > 0 ? (
-                  filtered.map((city) => (
-                    <CityCard
-                      key={city._id}
-                      city={city}
-                      onImageClick={() => setLightboxCity(city)}
-                      onClick={() => setLightboxCity(city)}
-                    />
-                  ))
-                ) : (
-                  <div className="col-span-full py-12 text-center bg-white dark:bg-slate-950 rounded-[2.2rem] border-3 border-[#1E1B4B]">
-                    <p className="font-display font-black text-base text-[#1E1B4B] dark:text-white">
-                      No cities match "{search}". Try clearing your filters!
-                    </p>
-                  </div>
-                )}
-              </div>
-            </>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <select
+                aria-label="Filter by country"
+                value={country}
+                onChange={(e) => {
+                  setCountry(e.target.value);
+                  setSelectedId(null);
+                }}
+                className="editorial-input max-w-[200px] py-1.5 text-xs"
+              >
+                {countries.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Sort results"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="shrink-0 rounded-[10px] border border-sand bg-white px-2.5 py-1.5 text-xs font-medium text-ink focus:border-forest focus:outline-none dark:border-night-border dark:bg-night-surface dark:text-night-text"
+              >
+                <option value="recommended">Recommended</option>
+                <option value="name">Name A–Z</option>
+                {userLocation && <option value="nearest">Nearest</option>}
+              </select>
+            </div>
           )}
+        </div>
 
-          {/* TAB 2: All Landmarks Browser */}
-          {activeTab === 'landmarks' && (
-            <div className="space-y-6">
-              <div className="p-4 rounded-[2.2rem] bg-cartoon-purpleSoft dark:bg-slate-950 border-3 border-[#1E1B4B] shadow-soft space-y-3">
-                <input
-                  type="text"
-                  placeholder="Search landmarks by name or city..."
-                  aria-label="Search landmarks"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#1E1B4B] font-bold text-xs focus:outline-none dark:text-white"
-                />
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setLandmarkCategory(cat)}
-                      className={`cartoon-btn px-3.5 py-1.5 rounded-full font-display text-xs font-black border-2 border-[#1E1B4B] ${
-                        landmarkCategory === cat
-                          ? 'bg-cartoon-pink text-white shadow-clayPink'
-                          : 'bg-white dark:bg-slate-900 text-[#1E1B4B] dark:text-slate-200'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
+        {/* Scrollable Cards List */}
+        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+          {loading ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
+            </div>
+          ) : mode === 'places' ? (
+            filteredPlaces.length === 0 ? (
+              <div className="rounded-[20px] border border-dashed border-sand bg-white/70 px-6 py-14 text-center dark:border-night-border dark:bg-night-surface">
+                <p className="font-display text-lg text-ink dark:text-night-text">No places match your search</p>
+                <p className="mt-1 text-xs text-ink-muted dark:text-night-muted">
+                  Try clearing filters or searching for another city.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setCategory('All');
+                  }}
+                  className="btn-secondary mt-4 px-4 py-2 text-xs"
+                >
+                  Reset filters
+                </button>
               </div>
-
-              <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-                {loadingAttractions ? (
-                  Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)
-                ) : filteredAttractions.length > 0 ? (
-                  filteredAttractions.map((attr) => (
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                {filteredPlaces.map((attr) => (
+                  <div
+                    key={attr._id}
+                    ref={(el) => {
+                      if (el) cardRefs.current.set(attr._id, el);
+                      else cardRefs.current.delete(attr._id);
+                    }}
+                  >
                     <AttractionCard
-                      key={attr._id}
                       attraction={attr}
+                      distanceKm={attr.distanceKm}
                       saved={isLoggedIn ? favorites.includes(attr._id) : undefined}
                       onSave={isLoggedIn ? handleToggleFavorite : undefined}
+                      selected={selectedId === attr._id}
+                      onSelect={() => handleCardSelect(attr._id)}
+                      onAddToTrip={setTripModalPlace}
+                      compact
                     />
-                  ))
-                ) : (
-                  <div className="col-span-full py-12 text-center bg-white dark:bg-slate-950 rounded-[2.2rem] border-3 border-[#1E1B4B]">
-                    <p className="font-display font-black text-base text-[#1E1B4B] dark:text-white">
-                      No landmarks found for these filters.
-                    </p>
                   </div>
-                )}
+                ))}
               </div>
+            )
+          ) : filteredCities.length === 0 ? (
+            <div className="rounded-[20px] border border-dashed border-sand bg-white/70 px-6 py-14 text-center dark:border-night-border dark:bg-night-surface">
+              <p className="font-display text-lg text-ink dark:text-night-text">No cities match your search</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setCountry('All');
+                }}
+                className="btn-secondary mt-4 px-4 py-2 text-xs"
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              {filteredCities.map((city) => (
+                <div
+                  key={city._id}
+                  ref={(el) => {
+                    if (el) cardRefs.current.set(city._id, el);
+                    else cardRefs.current.delete(city._id);
+                  }}
+                >
+                  <CityCard
+                    city={city}
+                    selected={selectedId === city._id}
+                    onClick={() => handleCardSelect(city._id)}
+                    compact
+                  />
+                </div>
+              ))}
             </div>
           )}
 
-          {/* TAB 3: AI Day-by-Day Itinerary Builder */}
-          {activeTab === 'itinerary' && (
-            <ItineraryGenerator selectedCity={activeCityName} />
-          )}
-
-          {/* TAB 4: Trip Budget Calculator */}
-          {activeTab === 'budget' && (
-            <TripBudgetCalculator defaultCity={activeCityName} />
-          )}
-
-          {/* TAB 5: Packing Checklist */}
-          {activeTab === 'packing' && (
-            <PackingListGenerator />
-          )}
-
-          {/* TAB 6: Street Lingo */}
-          {activeTab === 'lingo' && (
-            <LocalLingoTranslator currentCity={activeCityName} />
-          )}
-
-          {/* TAB 7: Surprise Spinner */}
-          {activeTab === 'spinner' && (
-            <SurpriseDestinationSpinner />
-          )}
+          {/* Subtle footer link to planning tools */}
+          <div className="mt-6 flex items-center justify-between rounded-[16px] border border-sand bg-white px-4 py-3 text-left dark:border-night-border dark:bg-night-surface">
+            <div>
+              <p className="text-xs font-semibold text-ink dark:text-night-text">Need help planning?</p>
+              <p className="text-[11px] text-ink-muted dark:text-night-muted">Itinerary, budget, packing, and SOS guide.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => switchMode('tools')}
+              className="btn-secondary px-3 py-1.5 text-xs"
+            >
+              Open tools
+            </button>
+          </div>
         </div>
-      </PageTransition>
-    </>
+      </section>
+
+      {/* Right Panel: Interactive Synchronized Map (60–62% on desktop) */}
+      <section
+        aria-label="Interactive map panel"
+        className={`relative ${
+          mobileView === 'list'
+            ? 'hidden lg:block lg:h-full lg:flex-1'
+            : 'block h-[calc(100vh-132px)] min-h-[420px] w-full shrink-0 lg:h-full lg:min-h-0 lg:flex-1'
+        }`}
+      >
+        <InteractiveMap
+          items={mapItems}
+          selectedId={selectedId}
+          onSelect={handleMarkerSelect}
+          userLocation={userLocation}
+          markerVariant={mode === 'cities' ? 'clay' : 'forest'}
+          className="h-full w-full"
+        />
+
+        {/* Selected Item Preview Card / Mobile Bottom Sheet */}
+        <AnimatePresence>
+          {selectedMapItem && (
+            <motion.div
+              key={selectedMapItem.id}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+              className="absolute bottom-5 left-4 right-4 z-[450] mx-auto max-w-md overflow-hidden rounded-[20px] border border-sand bg-white shadow-elevated dark:border-night-border dark:bg-night-surface"
+            >
+              <div className="flex gap-3.5 p-3.5 text-left">
+                <img
+                  src={selectedMapItem.imageUrl}
+                  alt={selectedMapItem.name}
+                  className="h-24 w-24 shrink-0 rounded-[14px] object-cover bg-sand-soft"
+                />
+                <div className="flex min-w-0 flex-1 flex-col justify-between">
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="truncate font-display text-lg font-medium text-ink dark:text-night-text">
+                        {selectedMapItem.name}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(null)}
+                        aria-label="Close preview"
+                        className="rounded-lg p-1 text-ink-muted hover:bg-sand-soft dark:hover:bg-night-elevated"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted dark:text-night-muted">
+                      <MapPin className="h-3 w-3 text-clay" />
+                      <span>{selectedMapItem.subtitle}</span>
+                      {selectedMapItem.rating && (
+                        <span className="ml-1 inline-flex items-center gap-0.5 text-ink tabular-nums dark:text-night-text">
+                          · <Star className="h-3 w-3 fill-mustard text-mustard" /> {Number(selectedMapItem.rating).toFixed(1)}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    {selectedMapItem.type === 'place' ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/places/${selectedMapItem.id}`)}
+                          className="btn-primary px-3 py-1.5 text-xs"
+                        >
+                          Details
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleToggleFavorite(
+                              selectedMapItem.id,
+                              favorites.includes(selectedMapItem.id)
+                            )
+                          }
+                          aria-label="Toggle saved place"
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-[10px] border transition ${
+                            favorites.includes(selectedMapItem.id)
+                              ? 'border-clay bg-clay text-white'
+                              : 'border-sand bg-white text-ink hover:text-clay dark:border-night-border dark:bg-night-elevated dark:text-night-text'
+                          }`}
+                        >
+                          <Heart className={`h-3.5 w-3.5 ${favorites.includes(selectedMapItem.id) ? 'fill-current' : ''}`} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTripModalPlace(selectedMapItem.raw)}
+                          className="btn-secondary px-2.5 py-1.5 text-xs"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Trip
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearch(selectedMapItem.name);
+                            setSelectedId(null);
+                            switchMode('places');
+                          }}
+                          className="btn-primary px-3 py-1.5 text-xs"
+                        >
+                          View places
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(`/hotels?search=${encodeURIComponent(selectedMapItem.name)}`)
+                          }
+                          className="btn-secondary px-3 py-1.5 text-xs"
+                        >
+                          Stays
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
+    </div>
   );
 }

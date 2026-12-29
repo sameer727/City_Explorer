@@ -4,6 +4,7 @@ import { authApi } from '../lib/api';
 import PageTransition from '../components/PageTransition';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { cityImage } from '../lib/mock';
 
 export default function RegisterPage() {
   const { login, isLoggedIn } = useAuth();
@@ -15,26 +16,21 @@ export default function RegisterPage() {
 
   if (isLoggedIn) return <Navigate to="/explore" replace />;
 
-  const onChange = (e) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-  };
+  const onChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
   const onSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
-
     try {
       await authApi.register({ name: form.name, email: form.email, password: form.password });
       const loginRes = await authApi.login({ email: form.email, password: form.password });
-      if (!loginRes.data?.token) {
-        throw new Error('Registration succeeded, please sign in.');
-      }
+      if (!loginRes.data?.token) throw new Error('Account created. Please sign in.');
       login(loginRes.data.token);
-      toast.success('Account created! Welcome to CityExplorer.');
+      toast.success('Welcome to CityExplorer.');
       navigate('/explore');
     } catch (err) {
-      const message = err.response?.data?.message || err.message || 'Registration failed. Please try again.';
+      const message = err.response?.data?.message || err.message || 'Registration failed.';
       setError(message);
       toast.error(message);
     } finally {
@@ -44,52 +40,56 @@ export default function RegisterPage() {
 
   return (
     <PageTransition>
-      <div className="mx-auto grid min-h-[65vh] max-w-4xl items-center gap-10 py-6 text-left lg:grid-cols-2">
-        <div>
-          <span className="text-xs font-black uppercase tracking-wider text-cartoon-purple">
-            Create Account 🌟
-          </span>
-          <h1 className="font-display text-4xl font-black text-[#1E1B4B] dark:text-white mt-2 leading-tight">
-            Join CityExplorer Travel! 🎉✨
-          </h1>
-          <p className="mt-3 text-sm font-bold text-slate-600 dark:text-slate-300 leading-relaxed">
-            Create an account to book premium stays, plan itineraries, and save wishlists.
-          </p>
+      <div className="mx-auto grid max-w-5xl items-stretch gap-8 px-4 py-12 text-left sm:px-6 lg:grid-cols-2 lg:px-8 lg:py-16">
+        <div className="relative hidden overflow-hidden rounded-[24px] border border-sand lg:block dark:border-night-border">
+          <img
+            src={cityImage('Munnar')}
+            alt="Munnar hills"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/20 to-transparent" />
+          <div className="absolute bottom-8 left-8 right-8 text-white">
+            <h2 className="font-display text-3xl font-normal leading-snug">
+              Start curating places worth remembering.
+            </h2>
+            <p className="mt-2 text-sm text-white/80">
+              Create a free account to bookmark destinations, post reviews, and book stays.
+            </p>
+          </div>
         </div>
 
         <form
           onSubmit={onSubmit}
-          className="p-8 rounded-[2.5rem] bg-white dark:bg-slate-950 border-4 border-[#1E1B4B] shadow-clay"
+          className="flex flex-col justify-center rounded-[24px] border border-sand bg-white p-8 shadow-soft sm:p-10 dark:border-night-border dark:bg-night-surface"
         >
-          <div className="flex items-center gap-2 mb-6">
-            <div className="w-10 h-10 rounded-2xl bg-cartoon-mint flex items-center justify-center text-xl border-2 border-[#1E1B4B]">
-              👤
-            </div>
-            <div>
-              <h2 className="font-display font-black text-2xl text-[#1E1B4B] dark:text-white">
-                Create Account
-              </h2>
-              <span className="text-[11px] font-bold text-cartoon-purple">Join the travel community</span>
-            </div>
-          </div>
+          <h1 className="font-display text-3xl font-normal text-ink dark:text-night-text">
+            Create account
+          </h1>
+          <p className="mt-1.5 text-sm text-ink-muted dark:text-night-muted">
+            Join CityExplorer in less than a minute.
+          </p>
 
-          <div className="space-y-4 text-xs font-bold">
+          <div className="mt-7 space-y-4">
             <div>
-              <label htmlFor="register-name" className="block text-slate-600 dark:text-slate-300 mb-1">Full Name</label>
+              <label htmlFor="register-name" className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-night-muted">
+                Full name
+              </label>
               <input
                 id="register-name"
                 name="name"
                 type="text"
                 value={form.name}
                 onChange={onChange}
-                placeholder="Alex Rivera"
+                placeholder="Your name"
                 required
-                className="w-full p-3 rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 dark:bg-slate-900 focus:outline-none dark:text-white font-bold"
+                className="editorial-input"
               />
             </div>
 
             <div>
-              <label htmlFor="register-email" className="block text-slate-600 dark:text-slate-300 mb-1">Email Address</label>
+              <label htmlFor="register-email" className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-night-muted">
+                Email address
+              </label>
               <input
                 id="register-email"
                 name="email"
@@ -98,12 +98,14 @@ export default function RegisterPage() {
                 onChange={onChange}
                 placeholder="you@example.com"
                 required
-                className="w-full p-3 rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 dark:bg-slate-900 focus:outline-none dark:text-white font-bold"
+                className="editorial-input"
               />
             </div>
 
             <div>
-              <label htmlFor="register-password" className="block text-slate-600 dark:text-slate-300 mb-1">Password</label>
+              <label htmlFor="register-password" className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-night-muted">
+                Password
+              </label>
               <input
                 id="register-password"
                 name="password"
@@ -113,29 +115,25 @@ export default function RegisterPage() {
                 onChange={onChange}
                 placeholder="At least 6 characters"
                 required
-                className="w-full p-3 rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 dark:bg-slate-900 focus:outline-none dark:text-white font-bold"
+                className="editorial-input"
               />
             </div>
           </div>
 
           {error && (
-            <p role="alert" className="mt-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-300">
+            <p role="alert" className="mt-4 rounded-[10px] border border-clay/30 bg-clay-light px-3 py-2 text-xs text-clay-deep">
               {error}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-6 w-full py-3.5 rounded-full bg-cartoon-purple text-white font-display font-black text-sm border-2 border-[#1E1B4B] shadow-clayPurple cartoon-btn disabled:opacity-60"
-          >
-            {loading ? 'Creating Account...' : 'Create Account 🚀'}
+          <button type="submit" disabled={loading} className="btn-primary mt-6 w-full py-3">
+            {loading ? 'Creating account…' : 'Create account'}
           </button>
 
-          <p className="mt-4 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
+          <p className="mt-5 text-center text-xs text-ink-muted dark:text-night-muted">
             Already have an account?{' '}
-            <Link to="/login" className="font-black text-cartoon-purple hover:underline">
-              Sign In Here ✨
+            <Link to="/login" className="font-medium text-forest hover:underline dark:text-mustard">
+              Sign in
             </Link>
           </p>
         </form>

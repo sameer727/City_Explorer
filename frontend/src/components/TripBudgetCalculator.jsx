@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Calculator, Wallet, Users, Calendar, Sparkles } from 'lucide-react';
-import { motion } from 'framer-motion';
 
 const CURRENCIES = {
-  INR: { symbol: '₹', rate: 1, label: 'Indian Rupee (INR)' },
-  USD: { symbol: '$', rate: 0.012, label: 'US Dollar (USD)' },
-  EUR: { symbol: '€', rate: 0.011, label: 'Euro (EUR)' },
-  JPY: { symbol: '¥', rate: 1.85, label: 'Japanese Yen (JPY)' }
+  INR: { symbol: '₹', rate: 1 },
+  USD: { symbol: '$', rate: 0.012 },
+  EUR: { symbol: '€', rate: 0.011 },
+  JPY: { symbol: '¥', rate: 1.85 }
 };
 
 const TRAVEL_STYLES = {
-  budget: { label: 'Backpacker 🎒', hotelPerNight: 1200, foodPerDay: 500, transportPerDay: 300, ticketsPerDay: 400 },
-  standard: { label: 'Comfort 🏨', hotelPerNight: 3500, foodPerDay: 1200, transportPerDay: 800, ticketsPerDay: 1000 },
-  luxury: { label: 'Luxury VIP 👑', hotelPerNight: 9500, foodPerDay: 3000, transportPerDay: 2500, ticketsPerDay: 2500 }
+  budget: { label: 'Budget', hotelPerNight: 1200, foodPerDay: 500, transportPerDay: 300, ticketsPerDay: 400 },
+  standard: { label: 'Comfort', hotelPerNight: 3500, foodPerDay: 1200, transportPerDay: 800, ticketsPerDay: 1000 },
+  luxury: { label: 'Luxury', hotelPerNight: 9500, foodPerDay: 3000, transportPerDay: 2500, ticketsPerDay: 2500 }
 };
 
 const CITY_MULTIPLIERS = {
@@ -31,7 +29,7 @@ const CITY_MULTIPLIERS = {
 
 const QUICK_CITIES = ['Mumbai', 'Delhi', 'Jaipur', 'Goa', 'Udaipur', 'Paris', 'Tokyo', 'Dubai'];
 
-export default function TripBudgetCalculator({ defaultCity = 'Mumbai' }) {
+export default function TripBudgetCalculator({ defaultCity = 'Mumbai', compact = false }) {
   const [city, setCity] = useState(defaultCity);
   const [days, setDays] = useState(3);
   const [people, setPeople] = useState(2);
@@ -57,121 +55,108 @@ export default function TripBudgetCalculator({ defaultCity = 'Mumbai' }) {
   const convertedPerPerson = Math.round((totalCostINR / people) * curr.rate);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-      className="p-6 sm:p-8 rounded-[2.5rem] bg-white dark:bg-slate-950 border-4 border-[#1E1B4B] shadow-clay text-left my-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b-4 border-indigo-100 dark:border-slate-800 pb-4 mb-6">
+    <div className={`rounded-[22px] border border-sand bg-white text-left shadow-soft dark:border-night-border dark:bg-night-surface ${compact ? 'p-5' : 'p-6 sm:p-8'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand pb-4 dark:border-night-border">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-wider text-cartoon-pink">
-            Smart Expense Estimator 💡
-          </span>
-          <h3 className="font-display text-2xl sm:text-3xl font-black text-[#1E1B4B] dark:text-white flex items-center gap-2 mt-1">
-            Trip Budget Calculator <Calculator className="h-6 w-6 text-cartoon-yellow" />
+          <h3 className={`font-display font-normal text-ink dark:text-night-text ${compact ? 'text-xl' : 'text-2xl'}`}>
+            Trip budget estimator
           </h3>
+          <p className="mt-0.5 text-xs text-ink-muted dark:text-night-muted">
+            Rough daily cost estimate for {city}
+          </p>
         </div>
 
-        {/* Currency Switcher */}
-        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 p-1.5 rounded-full border-2 border-[#1E1B4B]">
+        <div className="flex items-center gap-1 rounded-[10px] border border-sand bg-canvas p-1 dark:border-night-border dark:bg-night-elevated">
           {Object.keys(CURRENCIES).map((c) => (
             <button
               key={c}
               type="button"
               onClick={() => setCurrency(c)}
-              className={`px-3 py-1 rounded-full font-display text-xs font-black transition cartoon-btn ${
+              className={`rounded-[7px] px-2.5 py-1 text-[11px] font-medium transition ${
                 currency === c
-                  ? 'bg-cartoon-yellow text-[#1E1B4B] shadow-clayYellow border-2 border-[#1E1B4B]'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-[#1E1B4B]'
+                  ? 'bg-forest text-white'
+                  : 'text-ink-muted hover:text-ink dark:text-night-muted'
               }`}
             >
-              {CURRENCIES[c].symbol} {c}
+              {c}
             </button>
           ))}
         </div>
       </div>
 
-      {/* City Selector Pills */}
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-black text-slate-500 dark:text-slate-400 mr-1">Destination:</span>
-        {QUICK_CITIES.map((c) => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => setCity(c)}
-            className={`cartoon-btn px-3 py-1 rounded-full font-display text-xs font-black border-2 border-[#1E1B4B] ${
-              city.toLowerCase() === c.toLowerCase()
-                ? 'bg-cartoon-pink text-white shadow-clayPink'
-                : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300'
-            }`}
-          >
-            {c}
-          </button>
-        ))}
-      </div>
+      {!compact && (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {QUICK_CITIES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCity(c)}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                city.toLowerCase() === c.toLowerCase()
+                  ? 'bg-forest text-white'
+                  : 'border border-sand bg-canvas text-ink-muted hover:text-ink dark:border-night-border dark:bg-night-elevated dark:text-night-muted'
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Controls */}
+      <div className={`mt-6 grid gap-6 ${compact ? 'grid-cols-1' : 'lg:grid-cols-2'}`}>
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-black text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <Calendar className="h-4 w-4 text-cartoon-blue" /> Trip Duration (Days)
-            </label>
-            <div className="flex items-center gap-2 sm:gap-3">
-              {[1, 3, 5, 7, 10].map((d) => (
+            <p className="mb-2 text-xs font-medium text-ink-muted dark:text-night-muted">Duration</p>
+            <div className="flex gap-2">
+              {[1, 3, 5, 7].map((d) => (
                 <button
                   key={d}
                   type="button"
                   onClick={() => setDays(d)}
-                  className={`flex-1 py-2.5 rounded-2xl font-display text-xs font-black border-2 border-[#1E1B4B] transition cartoon-btn tabular-nums ${
+                  className={`flex-1 rounded-[10px] border py-2 text-xs font-medium tabular-nums transition ${
                     days === d
-                      ? 'bg-cartoon-blue text-white shadow-clayBlue'
-                      : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                      ? 'border-forest bg-forest text-white'
+                      : 'border-sand bg-white text-ink-muted hover:text-ink dark:border-night-border dark:bg-night-elevated dark:text-night-muted'
                   }`}
                 >
-                  {d} {d === 1 ? 'Day' : 'Days'}
+                  {d}d
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <Users className="h-4 w-4 text-cartoon-pink" /> Number of Travelers
-            </label>
-            <div className="flex items-center gap-2 sm:gap-3">
+            <p className="mb-2 text-xs font-medium text-ink-muted dark:text-night-muted">Travelers</p>
+            <div className="flex gap-2">
               {[1, 2, 4, 6].map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setPeople(p)}
-                  className={`flex-1 py-2.5 rounded-2xl font-display text-xs font-black border-2 border-[#1E1B4B] transition cartoon-btn tabular-nums ${
+                  className={`flex-1 rounded-[10px] border py-2 text-xs font-medium tabular-nums transition ${
                     people === p
-                      ? 'bg-cartoon-pink text-white shadow-clayPink'
-                      : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                      ? 'border-forest bg-forest text-white'
+                      : 'border-sand bg-white text-ink-muted hover:text-ink dark:border-night-border dark:bg-night-elevated dark:text-night-muted'
                   }`}
                 >
-                  {p === 1 ? 'Solo' : `${p} People`}
+                  {p === 1 ? 'Solo' : `${p}`}
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <Wallet className="h-4 w-4 text-cartoon-purple" /> Travel Style & Comfort
-            </label>
+            <p className="mb-2 text-xs font-medium text-ink-muted dark:text-night-muted">Style</p>
             <div className="grid grid-cols-3 gap-2">
               {Object.keys(TRAVEL_STYLES).map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => setStyle(s)}
-                  className={`py-2.5 px-2 rounded-2xl font-display text-[11px] font-black border-2 border-[#1E1B4B] transition cartoon-btn truncate ${
+                  className={`rounded-[10px] border py-2 text-xs font-medium transition ${
                     style === s
-                      ? 'bg-cartoon-yellow text-[#1E1B4B] shadow-clayYellow'
-                      : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                      ? 'border-forest bg-forest text-white'
+                      : 'border-sand bg-white text-ink-muted hover:text-ink dark:border-night-border dark:bg-night-elevated dark:text-night-muted'
                   }`}
                 >
                   {TRAVEL_STYLES[s].label}
@@ -181,47 +166,37 @@ export default function TripBudgetCalculator({ defaultCity = 'Mumbai' }) {
           </div>
         </div>
 
-        {/* Cost Summary Box */}
-        <div className="p-6 rounded-[2rem] bg-gradient-to-br from-[#1E1B4B] to-[#312E81] text-white border-3 border-[#1E1B4B] shadow-soft flex flex-col justify-between tabular-nums">
+        <div className="flex flex-col justify-between rounded-[18px] bg-forest p-6 text-white tabular-nums">
           <div>
-            <span className="text-[10px] font-black uppercase text-cartoon-pink tracking-widest">
-              Estimated Total Cost for {city}
-            </span>
-            <div className="mt-2 flex flex-wrap items-baseline gap-2">
-              <span className="font-display text-4xl sm:text-5xl font-black text-cartoon-yellow">
-                {curr.symbol} {convertedTotal.toLocaleString()}
-              </span>
-              <span className="text-xs font-bold text-sky-200">
-                ({curr.symbol} {convertedPerPerson.toLocaleString()} / person)
-              </span>
-            </div>
+            <p className="text-xs text-white/75">Estimated total for {city}</p>
+            <p className="mt-2 font-display text-4xl font-normal text-mustard">
+              {curr.symbol}{convertedTotal.toLocaleString()}
+            </p>
+            <p className="mt-1 text-xs text-white/80">
+              {curr.symbol}{convertedPerPerson.toLocaleString()} per traveler
+            </p>
           </div>
 
-          <div className="mt-6 pt-4 border-t-2 border-indigo-900/60 space-y-2 text-xs font-bold text-slate-200">
+          <div className="mt-6 space-y-2 border-t border-white/15 pt-4 text-xs text-white/85">
             <div className="flex justify-between">
-              <span>🏨 Hotel Stay ({hotelNights === 0 ? 'Day trip — 0 nights' : `${hotelNights} ${hotelNights === 1 ? 'night' : 'nights'}`}):</span>
-              <span className="font-black text-white">{curr.symbol} {Math.round(totalHotel * curr.rate).toLocaleString()}</span>
+              <span>Stay ({hotelNights === 0 ? 'day trip' : `${hotelNights} ${hotelNights === 1 ? 'night' : 'nights'}`})</span>
+              <span className="font-medium text-white">{curr.symbol}{Math.round(totalHotel * curr.rate).toLocaleString()}</span>
             </div>
             <div className="flex justify-between">
-              <span>🍲 Meals & Dining ({days} {days === 1 ? 'day' : 'days'}):</span>
-              <span className="font-black text-white">{curr.symbol} {Math.round(totalFood * curr.rate).toLocaleString()}</span>
+              <span>Meals ({days} {days === 1 ? 'day' : 'days'})</span>
+              <span className="font-medium text-white">{curr.symbol}{Math.round(totalFood * curr.rate).toLocaleString()}</span>
             </div>
             <div className="flex justify-between">
-              <span>🚕 Local Cabs & Transit:</span>
-              <span className="font-black text-white">{curr.symbol} {Math.round(totalTransport * curr.rate).toLocaleString()}</span>
+              <span>Local transport</span>
+              <span className="font-medium text-white">{curr.symbol}{Math.round(totalTransport * curr.rate).toLocaleString()}</span>
             </div>
             <div className="flex justify-between">
-              <span>🎟️ Sightseeing & Landmark Tickets:</span>
-              <span className="font-black text-white">{curr.symbol} {Math.round(totalTickets * curr.rate).toLocaleString()}</span>
+              <span>Entry tickets</span>
+              <span className="font-medium text-white">{curr.symbol}{Math.round(totalTickets * curr.rate).toLocaleString()}</span>
             </div>
-          </div>
-
-          <div className="mt-4 p-3 rounded-xl bg-white/10 text-[11px] font-bold text-sky-200 flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-cartoon-yellow shrink-0" />
-            <span>Cost index adjusts automatically for {city} rates ({multiplier}× base).</span>
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

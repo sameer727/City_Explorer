@@ -92,11 +92,6 @@ export const attractionImage = (attractionName = '') => {
   return 'https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1200&q=80';
 };
 
-export const pseudoRating = (seed = '') => {
-  const total = [...seed].reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  return (4.2 + (total % 8) / 10).toFixed(1);
-};
-
 export const countries = [
   'All',
   'India',

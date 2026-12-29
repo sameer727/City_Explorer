@@ -5,22 +5,19 @@ const ToastContext = createContext(null);
 
 const VARIANT_STYLES = {
   success: {
-    bg: 'bg-cartoon-mintSoft dark:bg-emerald-950/90',
-    border: 'border-[#1E1B4B]',
+    bar: 'bg-forest',
     icon: CheckCircle2,
-    iconColor: 'text-emerald-600 dark:text-emerald-400'
+    iconColor: 'text-forest dark:text-sage'
   },
   error: {
-    bg: 'bg-rose-100 dark:bg-rose-950/90',
-    border: 'border-[#1E1B4B]',
+    bar: 'bg-clay-deep',
     icon: AlertCircle,
-    iconColor: 'text-rose-600 dark:text-rose-400'
+    iconColor: 'text-clay-deep dark:text-clay'
   },
   info: {
-    bg: 'bg-cartoon-yellowSoft dark:bg-amber-950/90',
-    border: 'border-[#1E1B4B]',
+    bar: 'bg-mustard',
     icon: Info,
-    iconColor: 'text-amber-600 dark:text-amber-400'
+    iconColor: 'text-mustard-deep dark:text-mustard'
   }
 };
 
@@ -53,17 +50,17 @@ function ToastItem({ toast, onDismiss }) {
       role="status"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`pointer-events-auto flex items-center gap-3 rounded-2xl border-3 ${variant.border} ${variant.bg} px-4 py-3 shadow-claySm transition-transform duration-300 ease-out`}
+      className="pointer-events-auto flex items-center gap-3 rounded-[14px] border border-sand bg-white px-4 py-3 shadow-elevated dark:border-night-border dark:bg-night-elevated"
     >
-      <Icon className={`h-5 w-5 shrink-0 ${variant.iconColor}`} />
-      <p className="font-display text-xs font-black text-[#1E1B4B] dark:text-white flex-1 text-left">
+      <Icon className={`h-4 w-4 shrink-0 ${variant.iconColor}`} />
+      <p className="flex-1 text-left text-sm font-medium text-ink dark:text-night-text">
         {toast.message}
       </p>
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label="Dismiss notification"
-        className="rounded-full p-1 text-[#1E1B4B]/70 hover:bg-black/10 dark:text-white/70"
+        className="rounded-lg p-1 text-ink-muted hover:bg-sand-soft hover:text-ink dark:text-night-muted dark:hover:bg-night-surface"
       >
         <X className="h-3.5 w-3.5" />
       </button>
@@ -95,7 +92,7 @@ export function ToastProvider({ children }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0"
+        className="pointer-events-none fixed bottom-5 right-5 z-[100] flex w-[calc(100%-2.5rem)] max-w-sm flex-col gap-2"
       >
         {toasts.map((t) => (
           <ToastItem key={t.id} toast={t} onDismiss={dismiss} />

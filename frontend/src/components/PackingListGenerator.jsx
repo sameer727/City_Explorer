@@ -1,53 +1,42 @@
 import { useState } from 'react';
-import { CheckCircle2, Circle, Sparkles, Plus, RotateCcw } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { CheckCircle2, Circle, Plus, RotateCcw } from 'lucide-react';
 
 const PACKING_PRESETS = {
   beach: {
-    label: 'Beach & Tropical 🏖️',
-    items: ['Swimwear / Trunks 🩳', 'Sunscreen SPF 50+ 🧴', 'Sunglasses & Straw Hat 🕶️', 'Flip-Flops / Sand Shoes 🩴', 'Waterproof Phone Pouch 📱', 'Beach Towel & Tote Bag 🎒']
+    label: 'Coastal & beach',
+    items: ['Swimwear', 'Sunscreen SPF 50+', 'Sunglasses & hat', 'Sandals', 'Waterproof phone pouch', 'Light towel']
   },
   mountain: {
-    label: 'Mountain & Trekking 🏔️',
-    items: ['Thermal Innerwear ❄️', 'Windproof Heavy Jacket 🧥', 'Sturdy Trekking Boots 🥾', 'Woolen Socks & Beanie 🧦', 'Lip Balm & Moisturizer 💄', 'Power Bank & Flashlight 🔦']
+    label: 'Mountains & hills',
+    items: ['Thermal layers', 'Windproof jacket', 'Walking boots', 'Woolen socks', 'Lip balm & moisturizer', 'Power bank']
   },
   heritage: {
-    label: 'Culture & Sightseeing 🏰',
-    items: ['Comfortable Walking Sneakers 👟', 'Breathable Cotton Shirts 👕', 'Modest Temple Attire 🧣', 'Refillable Water Bottle 🍼', 'Camera or Tripod 📸', 'Hand Sanitizer & Wipes 🧼']
+    label: 'Heritage & city',
+    items: ['Comfortable sneakers', 'Breathable cotton layers', 'Modest temple scarf', 'Refillable bottle', 'Camera', 'Wet wipes']
   },
   foodie: {
-    label: 'City Foodie & Nightlife 🌆',
-    items: ['Stylish Casual Outfits 👗', 'Digestive Tablets 💊', 'E-Wallet / Emergency Cash 💵', 'Portable Breath Mints 🍬', 'Crossbody Anti-Theft Bag 👜', 'Evening Shoes 👠']
+    label: 'Food & markets',
+    items: ['Casual evening outfits', 'Small crossbody bag', 'Emergency cash', 'Digestive tablets', 'Hand sanitizer', 'Umbrella']
   }
 };
 
-const UNIVERSAL_ITEMS = [
-  'Government Photo ID / Passport 🆔',
-  'Tickets & Booking Confirmations 🎟️',
-  'Mobile Charger & Universal Adapter 🔌',
-  'Personal Medicines & First Aid 💊'
-];
+const UNIVERSAL_ITEMS = ['Photo ID / Passport', 'Booking confirmations', 'Phone charger & adapter', 'Personal medicines'];
 
 export default function PackingListGenerator() {
-  const [preset, setPreset] = useState('beach');
+  const [preset, setPreset] = useState('heritage');
   const [checkedItems, setCheckedItems] = useState({});
   const [customItems, setCustomItems] = useState([]);
   const [newItemText, setNewItemText] = useState('');
 
-  const currentPreset = PACKING_PRESETS[preset];
-  const allItems = [...UNIVERSAL_ITEMS, ...currentPreset.items, ...customItems];
+  const allItems = [...UNIVERSAL_ITEMS, ...PACKING_PRESETS[preset].items, ...customItems];
 
-  const toggleItem = (item) => {
-    setCheckedItems((prev) => ({ ...prev, [item]: !prev[item] }));
-  };
+  const toggleItem = (item) => setCheckedItems((prev) => ({ ...prev, [item]: !prev[item] }));
 
   const handleAddCustom = (e) => {
     e.preventDefault();
     const trimmed = newItemText.trim();
-    if (!trimmed) return;
-    if (!allItems.includes(trimmed)) {
-      setCustomItems((prev) => [...prev, trimmed]);
-    }
+    if (!trimmed || allItems.includes(trimmed)) return;
+    setCustomItems((prev) => [...prev, trimmed]);
     setNewItemText('');
   };
 
@@ -55,51 +44,38 @@ export default function PackingListGenerator() {
   const progressPercent = allItems.length ? Math.round((completedCount / allItems.length) * 100) : 0;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-      className="p-6 sm:p-8 rounded-[2.5rem] bg-white dark:bg-slate-950 border-4 border-[#1E1B4B] shadow-clay text-left my-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b-4 border-indigo-100 dark:border-slate-800 pb-4 mb-6">
+    <div className="rounded-[22px] border border-sand bg-white p-6 text-left shadow-soft sm:p-8 dark:border-night-border dark:bg-night-surface">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-sand pb-5 dark:border-night-border">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-wider text-cartoon-purple">
-            Smart Luggage Assistant 🎒
-          </span>
-          <h3 className="font-display text-2xl sm:text-3xl font-black text-[#1E1B4B] dark:text-white flex items-center gap-2 mt-1">
-            Interactive Packing Checklist <Sparkles className="h-6 w-6 text-cartoon-yellow" />
+          <h3 className="font-display text-2xl font-normal text-ink dark:text-night-text">
+            Packing checklist
           </h3>
+          <p className="mt-0.5 text-xs text-ink-muted tabular-nums dark:text-night-muted">
+            {completedCount} of {allItems.length} packed ({progressPercent}%)
+          </p>
         </div>
 
-        {/* Progress Badge + Reset */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-3 bg-cartoon-yellowSoft px-4 py-2 rounded-full border-2 border-[#1E1B4B] tabular-nums">
-            <span className="font-display font-black text-xs text-[#1E1B4B]">
-              {completedCount} / {allItems.length} Packed ({progressPercent}%)
-            </span>
-            <div className="w-16 h-3 bg-white rounded-full border-2 border-[#1E1B4B] overflow-hidden">
-              <div
-                className="h-full bg-cartoon-pink transition-all duration-200 ease-out"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
+        <div className="flex items-center gap-3">
+          <div className="h-2 w-28 overflow-hidden rounded-full bg-sand-soft dark:bg-night-elevated">
+            <div
+              className="h-full rounded-full bg-forest transition-all duration-300 dark:bg-mustard"
+              style={{ width: `${progressPercent}%` }}
+            />
           </div>
           {completedCount > 0 && (
             <button
               type="button"
               onClick={() => setCheckedItems({})}
-              aria-label="Reset checked packing items"
-              className="cartoon-btn p-2 rounded-full bg-slate-100 dark:bg-slate-900 border-2 border-[#1E1B4B] text-[#1E1B4B] dark:text-white"
-              title="Reset Checks"
+              aria-label="Reset checklist"
+              className="rounded-lg border border-sand p-1.5 text-ink-muted hover:bg-sand-soft hover:text-ink dark:border-night-border dark:hover:bg-night-elevated"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
       </div>
 
-      {/* Preset Buttons */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-5">
+      <div className="mt-5 flex flex-wrap gap-2">
         {Object.keys(PACKING_PRESETS).map((key) => (
           <button
             key={key}
@@ -108,10 +84,10 @@ export default function PackingListGenerator() {
               setPreset(key);
               setCheckedItems({});
             }}
-            className={`py-3 px-3 rounded-2xl font-display text-xs font-black border-2 border-[#1E1B4B] transition cartoon-btn truncate ${
+            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
               preset === key
-                ? 'bg-cartoon-purple text-white shadow-clay'
-                : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                ? 'bg-forest text-white'
+                : 'border border-sand bg-canvas text-ink-muted hover:text-ink dark:border-night-border dark:bg-night-elevated dark:text-night-muted'
             }`}
           >
             {PACKING_PRESETS[key].label}
@@ -119,50 +95,46 @@ export default function PackingListGenerator() {
         ))}
       </div>
 
-      {/* Add Custom Item */}
-      <form onSubmit={handleAddCustom} className="mb-5 flex gap-2">
+      <form onSubmit={handleAddCustom} className="mt-5 flex gap-2">
         <input
           type="text"
           value={newItemText}
           onChange={(e) => setNewItemText(e.target.value)}
-          placeholder="Add custom item (e.g. Travel Pillow, Drone)..."
+          placeholder="Add a custom item..."
           aria-label="Add custom packing item"
-          className="flex-1 px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border-2 border-[#1E1B4B] text-xs font-bold text-[#1E1B4B] dark:text-white focus:outline-none"
+          className="editorial-input flex-1"
         />
-        <button
-          type="submit"
-          className="cartoon-btn px-4 py-2.5 rounded-2xl bg-cartoon-yellow text-[#1E1B4B] font-display font-black text-xs border-2 border-[#1E1B4B] shadow-clayYellow flex items-center gap-1"
-        >
-          <Plus className="h-4 w-4" /> Add
+        <button type="submit" className="btn-primary shrink-0 px-4">
+          <Plus className="h-4 w-4" />
+          Add
         </button>
       </form>
 
-      {/* Item Checklist Grid */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
         {allItems.map((item) => {
-          const isDone = !!checkedItems[item];
+          const isDone = Boolean(checkedItems[item]);
           return (
             <button
               key={item}
               type="button"
               aria-pressed={isDone}
               onClick={() => toggleItem(item)}
-              className={`w-full text-left p-3.5 rounded-2xl border-2 border-[#1E1B4B] flex items-center gap-3 cursor-pointer transition cartoon-card ${
+              className={`flex w-full items-center gap-3 rounded-[14px] border px-4 py-3 text-left text-sm transition ${
                 isDone
-                  ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 line-through opacity-80'
-                  : 'bg-slate-50 dark:bg-slate-900 text-[#1E1B4B] dark:text-white'
+                  ? 'border-forest/30 bg-forest-light text-forest line-through opacity-75 dark:border-sage/30 dark:bg-forest/20 dark:text-sage'
+                  : 'border-sand bg-canvas/50 text-ink hover:border-sand-strong dark:border-night-border dark:bg-night-elevated/60 dark:text-night-text'
               }`}
             >
               {isDone ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-forest dark:text-sage" />
               ) : (
-                <Circle className="h-5 w-5 text-slate-400 shrink-0" />
+                <Circle className="h-4 w-4 shrink-0 text-ink-subtle" />
               )}
-              <span className="font-display font-black text-xs flex-1">{item}</span>
+              <span>{item}</span>
             </button>
           );
         })}
       </div>
-    </motion.div>
+    </div>
   );
 }

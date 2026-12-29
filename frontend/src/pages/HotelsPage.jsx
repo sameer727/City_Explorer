@@ -1,21 +1,16 @@
 import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Star, Search, X, Users, Sparkles } from 'lucide-react';
+import { MapPin, Star, X, Users, CheckCircle2 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import PageTransition from '../components/PageTransition';
+import SearchBar from '../components/SearchBar';
+import FilterChips from '../components/FilterChips';
 import SkeletonCard from '../components/SkeletonCard';
 import { bookingApi, hotelApi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
-const fallbackHotels = [
-  { _id: 'h1', name: 'The Taj Mahal Palace', cityName: 'Mumbai', location: 'Colaba, Gateway of India', rating: 4.9, price: 15000, imageUrl: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80' },
-  { _id: 'h2', name: 'Trident Nariman Point', cityName: 'Mumbai', location: 'Marine Drive', rating: 4.8, price: 12000, imageUrl: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1200&q=80' },
-  { _id: 'h3', name: 'The Leela Palace', cityName: 'Delhi', location: 'Diplomatic Enclave', rating: 4.9, price: 18000, imageUrl: 'https://images.unsplash.com/photo-1542314831-c6a420325142?auto=format&fit=crop&w=1200&q=80' },
-  { _id: 'h4', name: 'ITC Maurya', cityName: 'Delhi', location: 'Sardar Patel Marg', rating: 4.7, price: 14000, imageUrl: 'https://images.unsplash.com/photo-1549294413-26f195200c16?auto=format&fit=crop&w=1200&q=80' },
-  { _id: 'h5', name: 'Rambagh Palace', cityName: 'Jaipur', location: 'Bhawani Singh Road', rating: 5.0, price: 25000, imageUrl: 'https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=1200&q=80' },
-  { _id: 'h6', name: 'Fairmont Jaipur', cityName: 'Jaipur', location: 'Riico Area', rating: 4.8, price: 11000, imageUrl: 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80' }
-];
+const TOP_CITIES = ['All', 'Mumbai', 'Delhi', 'Jaipur', 'Udaipur', 'Mysuru', 'Munnar', 'Manali', 'Leh Ladakh'];
 
 export default function HotelsPage() {
   const navigate = useNavigate();
@@ -24,6 +19,7 @@ export default function HotelsPage() {
   const toast = useToast();
 
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
+  const [cityChip, setCityChip] = useState('All');
   const [bookingModal, setBookingModal] = useState({ isOpen: false, hotel: null });
   const [bookingStatus, setBookingStatus] = useState('idle');
   const [bookingForm, setBookingForm] = useState({ checkInDate: '', checkOutDate: '', guests: 2 });
@@ -42,33 +38,29 @@ export default function HotelsPage() {
   }, []);
 
   useEffect(() => {
-    const fetchHotels = async () => {
-      setHotelLoading(true);
-      try {
-        const res = await hotelApi.list();
-        setHotels(res.data || []);
-      } catch {
-        setHotels(fallbackHotels);
-      } finally {
-        setHotelLoading(false);
-      }
-    };
-    fetchHotels();
+    setHotelLoading(true);
+    hotelApi
+      .list()
+      .then((res) => setHotels(res.data || []))
+      .catch(() => setHotels([]))
+      .finally(() => setHotelLoading(false));
   }, []);
 
   const getHotelCity = (h) => h.cityName || h.city || '';
 
   const filteredHotels = useMemo(() => {
-    const sourceHotels = hotels.length > 0 ? hotels : fallbackHotels;
-    if (!searchQuery.trim()) return sourceHotels;
-    const q = searchQuery.toLowerCase();
-    return sourceHotels.filter((h) => {
-      const city = getHotelCity(h).toLowerCase();
-      return city.includes(q) || (h.location || '').toLowerCase().includes(q) || h.name.toLowerCase().includes(q);
+    const q = searchQuery.trim().toLowerCase();
+    return hotels.filter((h) => {
+      const city = getHotelCity(h);
+      const byCity = cityChip === 'All' || city.toLowerCase() === cityChip.toLowerCase();
+      const bySearch =
+        !q ||
+        city.toLowerCase().includes(q) ||
+        (h.location || '').toLowerCase().includes(q) ||
+        (h.name || '').toLowerCase().includes(q);
+      return byCity && bySearch;
     });
-  }, [searchQuery, hotels]);
-
-  const topCities = ['Mumbai', 'Delhi', 'Jaipur', 'Visakhapatnam', 'Udaipur', 'Hyderabad'];
+  }, [searchQuery, cityChip, hotels]);
 
   const handleBookClick = (hotel) => {
     setBookingModal({ isOpen: true, hotel });
@@ -89,7 +81,7 @@ export default function HotelsPage() {
 
   const confirmBooking = async () => {
     if (!isLoggedIn) {
-      toast.info('Please sign in to reserve a hotel stay.');
+      toast.info('Please sign in to reserve a stay.');
       setBookingModal({ isOpen: false, hotel: null });
       navigate('/login');
       return;
@@ -123,10 +115,10 @@ export default function HotelsPage() {
         totalPrice: estimatedTotal
       });
       setBookingStatus('success');
-      toast.success(`Booked ${bookingModal.hotel.name}!`);
+      toast.success(`Reserved ${bookingModal.hotel.name}.`);
     } catch (err) {
       setBookingStatus('idle');
-      const msg = err.response?.data?.message || 'Booking failed. Please sign in and check your dates.';
+      const msg = err.response?.data?.message || 'Booking failed. Please check your dates and sign in again.';
       setBookingError(msg);
       toast.error(msg);
     }
@@ -134,249 +126,263 @@ export default function HotelsPage() {
 
   return (
     <PageTransition>
-      <div className="text-left my-2">
-        {/* Title */}
-        <div className="mb-6 text-center">
-          <span className="text-xs font-black uppercase tracking-wider text-cartoon-pink">
-            Premium Stays 🏨✨
-          </span>
-          <h1 className="font-display text-4xl sm:text-5xl font-black text-[#1E1B4B] dark:text-white mt-1 flex items-center justify-center gap-2">
-            Find Your Cartoon Stay <Sparkles className="h-7 w-7 text-cartoon-yellow" />
-          </h1>
-          <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-2">
-            Book top-rated hotels near iconic tourist destinations.
-          </p>
-
-          {/* Search Box */}
-          <div className="mx-auto mt-6 max-w-xl">
-            <div className="relative flex items-center bg-white rounded-full border-3 border-[#1E1B4B] shadow-clay font-bold p-1">
-              <Search className="h-4 w-4 text-slate-400 ml-4 shrink-0" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search hotel name, landmark, or city..."
-                aria-label="Search hotels"
-                className="w-full bg-transparent px-3 py-2 text-xs font-bold text-[#1E1B4B] focus:outline-none"
-              />
+      <div className="mx-auto max-w-[1440px] px-4 py-10 text-left sm:px-6 lg:px-8">
+        <div className="border-b border-sand pb-8 dark:border-night-border">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h1 className="font-display text-3xl font-normal text-ink sm:text-5xl dark:text-night-text">
+                Curated stays
+              </h1>
+              <p className="mt-2 max-w-[54ch] text-sm text-ink-muted dark:text-night-muted">
+                Heritage palaces, hillside retreats, and city sanctuaries close to iconic landmarks.
+              </p>
             </div>
+            <SearchBar
+              value={searchQuery}
+              onChange={(val) => {
+                setSearchQuery(val);
+                if (val) setCityChip('All');
+              }}
+              placeholder="Search by hotel, area, or city..."
+              className="w-full lg:max-w-sm"
+              ariaLabel="Search hotels"
+            />
           </div>
 
-          {/* Filter Pills */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            {topCities.map((city) => (
-              <button
-                key={city}
-                type="button"
-                onClick={() => setSearchQuery(city)}
-                className={`cartoon-btn px-4 py-1.5 rounded-full font-display text-xs font-black border-2 border-[#1E1B4B] ${
-                  searchQuery.toLowerCase() === city.toLowerCase()
-                    ? 'bg-cartoon-pink text-white shadow-clayPink'
-                    : 'bg-white text-[#1E1B4B] hover:bg-cartoon-yellowSoft'
-                }`}
-              >
-                {city}
-              </button>
-            ))}
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="cartoon-btn px-4 py-1.5 rounded-full font-display text-xs font-black bg-slate-200 text-[#1E1B4B] border-2 border-[#1E1B4B]"
-              >
-                Clear ✕
-              </button>
-            )}
+          <div className="mt-6">
+            <FilterChips
+              options={TOP_CITIES}
+              value={cityChip}
+              onChange={(val) => {
+                setCityChip(val);
+                setSearchQuery('');
+              }}
+            />
           </div>
         </div>
 
-        {/* Hotels Grid */}
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 my-8">
+        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {hotelLoading ? (
-            Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)
+            Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
           ) : filteredHotels.length > 0 ? (
             filteredHotels.map((h) => (
-              <motion.article
+              <article
                 key={h._id || h.id}
-                whileHover={{ y: -4, scale: 1.01 }}
-                transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-                className="group relative overflow-hidden rounded-[2.2rem] border-4 border-[#1E1B4B] bg-white dark:bg-slate-950 shadow-clay cartoon-card flex flex-col justify-between"
+                className="editorial-card editorial-card-interactive group flex flex-col justify-between overflow-hidden"
               >
-                <div className="relative h-44 overflow-hidden border-b-4 border-[#1E1B4B]">
+                <div className="relative aspect-[4/3] overflow-hidden bg-sand-soft">
                   <img
                     src={h.imageUrl?.startsWith('http') ? h.imageUrl : `http://localhost:5000${h.imageUrl}`}
                     alt={h.name}
                     loading="lazy"
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                   />
-                  <div className="absolute right-3 top-3 rounded-full border-2 border-[#1E1B4B] bg-cartoon-yellow px-3 py-1 font-display text-xs font-black text-[#1E1B4B] shadow-sm tabular-nums">
-                    ₹{Number(h.price).toLocaleString('en-IN')}<span className="text-[10px]">/night</span>
-                  </div>
+                  <span className="absolute right-3 top-3 rounded-full bg-white/92 px-2.5 py-1 text-xs font-medium text-ink shadow-soft backdrop-blur-sm tabular-nums">
+                    ₹{Number(h.price).toLocaleString('en-IN')}<span className="text-[10px] text-ink-muted">/night</span>
+                  </span>
                 </div>
 
-                <div className="p-4 flex-1 flex flex-col justify-between">
+                <div className="flex flex-1 flex-col justify-between p-5">
                   <div>
-                    <div className="flex items-start justify-between gap-1">
-                      <h3 className="font-display font-black text-base text-[#1E1B4B] dark:text-white line-clamp-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="line-clamp-1 font-display text-lg font-medium text-ink dark:text-night-text">
                         {h.name}
                       </h3>
-                      <span className="flex items-center gap-0.5 font-display text-xs font-black text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300 shrink-0 tabular-nums">
-                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {h.rating}
-                      </span>
+                      {h.rating && (
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink tabular-nums dark:text-night-text">
+                          <Star className="h-3.5 w-3.5 fill-mustard text-mustard" />
+                          {h.rating}
+                        </span>
+                      )}
                     </div>
-
-                    <p className="mt-1 flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400">
-                      <MapPin className="h-3.5 w-3.5 text-cartoon-pink shrink-0" /> {h.location}, {getHotelCity(h)}
+                    <p className="mt-1 flex items-center gap-1 text-xs text-ink-muted dark:text-night-muted">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-clay" />
+                      <span className="line-clamp-1">{h.location}, {getHotelCity(h)}</span>
                     </p>
+                    {h.description && (
+                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-muted dark:text-night-muted">
+                        {h.description}
+                      </p>
+                    )}
                   </div>
 
                   <button
                     type="button"
                     onClick={() => handleBookClick(h)}
-                    className="mt-4 w-full py-2.5 rounded-2xl bg-cartoon-blue text-white font-display font-black text-xs border-2 border-[#1E1B4B] shadow-clayBlue cartoon-btn"
+                    className="btn-primary mt-5 w-full py-2.5 text-xs"
                   >
-                    Book Stay Now 🏨
+                    Reserve stay
                   </button>
                 </div>
-              </motion.article>
+              </article>
             ))
           ) : (
-            <div className="col-span-full py-12 text-center bg-white dark:bg-slate-950 rounded-[2.2rem] border-3 border-[#1E1B4B]">
-              <p className="font-display font-black text-base text-[#1E1B4B] dark:text-white">
-                No hotels found matching "{searchQuery}"
+            <div className="col-span-full rounded-[20px] border border-dashed border-sand bg-white/60 px-6 py-14 text-center dark:border-night-border dark:bg-night-surface">
+              <p className="font-display text-xl text-ink dark:text-night-text">
+                No hotels found matching your search
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setCityChip('All');
+                }}
+                className="btn-secondary mt-4 px-4 py-2 text-xs"
+              >
+                Show all stays
+              </button>
             </div>
           )}
         </div>
 
-        {/* Cartoon Booking Modal */}
+        {/* Booking Dialog */}
         <AnimatePresence>
           {bookingModal.isOpen && bookingModal.hotel && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]"
               onClick={() => setBookingModal({ isOpen: false, hotel: null })}
             >
               <motion.div
                 role="dialog"
                 aria-modal="true"
-                aria-label={`Book stay at ${bookingModal.hotel.name}`}
-                initial={{ scale: 0.94, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.94, opacity: 0 }}
-                transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+                aria-label={`Reserve ${bookingModal.hotel.name}`}
+                initial={{ scale: 0.96, opacity: 0, y: 8 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.96, opacity: 0, y: 6 }}
+                transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md bg-white dark:bg-slate-950 rounded-3xl border-4 border-[#1E1B4B] shadow-clay overflow-hidden text-left"
+                className="w-full max-w-md overflow-hidden rounded-[22px] border border-sand bg-white text-left shadow-elevated dark:border-night-border dark:bg-night-surface"
               >
                 {bookingStatus === 'success' ? (
-                  <div className="p-8 text-center font-display">
-                    <div className="w-16 h-16 rounded-full bg-cartoon-mint text-white flex items-center justify-center text-3xl mx-auto mb-4 border-2 border-[#1E1B4B] shadow-clayMint">
-                      🎉
-                    </div>
-                    <h3 className="text-2xl font-black text-[#1E1B4B] dark:text-white">Reservation Confirmed!</h3>
-                    <p className="text-xs font-bold text-slate-500 dark:text-slate-300 mt-2">
-                      Your {calculatedNights}-night stay at <strong>{bookingModal.hotel.name}</strong> is confirmed.
+                  <div className="p-8 text-center">
+                    <CheckCircle2 className="mx-auto h-10 w-10 text-forest dark:text-sage" strokeWidth={1.6} />
+                    <h3 className="mt-4 font-display text-2xl font-normal text-ink dark:text-night-text">
+                      Reservation confirmed
+                    </h3>
+                    <p className="mt-2 text-sm text-ink-muted dark:text-night-muted">
+                      Your {calculatedNights}-night stay at <strong className="text-ink dark:text-night-text">{bookingModal.hotel.name}</strong> is saved.
                     </p>
-                    <div className="mt-6 flex gap-2">
+                    <div className="mt-6 flex gap-2.5">
                       <button
                         type="button"
                         onClick={() => {
                           setBookingModal({ isOpen: false, hotel: null });
                           navigate('/my-bookings');
                         }}
-                        className="flex-1 py-3 rounded-2xl bg-cartoon-blue text-white font-display font-black text-xs border-2 border-[#1E1B4B] shadow-clayBlue cartoon-btn"
+                        className="btn-primary flex-1 text-xs"
                       >
-                        View My Bookings 💼
+                        View bookings
                       </button>
                       <button
                         type="button"
                         onClick={() => setBookingModal({ isOpen: false, hotel: null })}
-                        className="flex-1 py-3 rounded-2xl bg-cartoon-yellow text-[#1E1B4B] font-display font-black text-xs border-2 border-[#1E1B4B] shadow-clayYellow cartoon-btn"
+                        className="btn-secondary flex-1 text-xs"
                       >
-                        Done 🚀
+                        Done
                       </button>
                     </div>
                   </div>
                 ) : (
                   <>
-                    <div className="bg-cartoon-purple p-5 text-white border-b-4 border-[#1E1B4B] flex items-center justify-between">
-                      <h3 className="font-display font-black text-lg">Book Stay: {bookingModal.hotel.name}</h3>
+                    <div className="flex items-start justify-between gap-3 border-b border-sand px-6 py-4 dark:border-night-border">
+                      <div>
+                        <h3 className="font-display text-xl font-medium text-ink dark:text-night-text">
+                          {bookingModal.hotel.name}
+                        </h3>
+                        <p className="text-xs text-ink-muted dark:text-night-muted">
+                          {getHotelCity(bookingModal.hotel)} · ₹{Number(bookingModal.hotel.price).toLocaleString('en-IN')}/night
+                        </p>
+                      </div>
                       <button
                         type="button"
                         aria-label="Close booking dialog"
                         onClick={() => setBookingModal({ isOpen: false, hotel: null })}
-                        className="text-white hover:text-cartoon-yellow"
+                        className="rounded-lg p-1.5 text-ink-muted hover:bg-sand-soft dark:hover:bg-night-elevated"
                       >
-                        <X className="h-6 w-6" />
+                        <X className="h-4 w-4" />
                       </button>
                     </div>
-                    <div className="p-6 space-y-4 font-bold text-xs">
+
+                    <div className="space-y-4 p-6">
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label htmlFor="booking-checkin" className="block text-slate-600 dark:text-slate-300 mb-1">Check-in Date</label>
+                          <label htmlFor="booking-checkin" className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-night-muted">
+                            Check-in
+                          </label>
                           <input
                             id="booking-checkin"
                             type="date"
                             min={today}
                             value={bookingForm.checkInDate}
                             onChange={(e) => setBookingForm((prev) => ({ ...prev, checkInDate: e.target.value }))}
-                            className="w-full p-2.5 rounded-xl border-2 border-[#1E1B4B] bg-slate-50 dark:bg-slate-900 dark:text-white font-bold"
+                            className="editorial-input py-2 text-xs"
                           />
                         </div>
                         <div>
-                          <label htmlFor="booking-checkout" className="block text-slate-600 dark:text-slate-300 mb-1">Check-out Date</label>
+                          <label htmlFor="booking-checkout" className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-night-muted">
+                            Check-out
+                          </label>
                           <input
                             id="booking-checkout"
                             type="date"
                             min={bookingForm.checkInDate || today}
                             value={bookingForm.checkOutDate}
                             onChange={(e) => setBookingForm((prev) => ({ ...prev, checkOutDate: e.target.value }))}
-                            className="w-full p-2.5 rounded-xl border-2 border-[#1E1B4B] bg-slate-50 dark:bg-slate-900 dark:text-white font-bold"
+                            className="editorial-input py-2 text-xs"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label htmlFor="booking-guests" className="block text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
-                          <Users className="h-3.5 w-3.5 text-cartoon-pink" /> Number of Guests
+                        <label htmlFor="booking-guests" className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink-muted dark:text-night-muted">
+                          <Users className="h-3.5 w-3.5" />
+                          Guests
                         </label>
                         <select
                           id="booking-guests"
                           value={bookingForm.guests}
                           onChange={(e) => setBookingForm((prev) => ({ ...prev, guests: Number(e.target.value) }))}
-                          className="w-full p-2.5 rounded-xl border-2 border-[#1E1B4B] bg-slate-50 dark:bg-slate-900 dark:text-white font-bold"
+                          className="editorial-input py-2 text-xs"
                         >
                           {[1, 2, 3, 4, 5, 6].map((g) => (
-                            <option key={g} value={g}>{g} {g === 1 ? 'Guest' : 'Guests'}</option>
+                            <option key={g} value={g}>{g} {g === 1 ? 'guest' : 'guests'}</option>
                           ))}
                         </select>
                       </div>
 
                       {calculatedNights > 0 && (
-                        <div className="p-3.5 rounded-2xl bg-cartoon-yellowSoft border-2 border-[#1E1B4B] flex items-center justify-between text-[#1E1B4B] tabular-nums">
-                          <span>
+                        <div className="flex items-center justify-between rounded-[14px] border border-sand bg-canvas px-4 py-3 text-sm tabular-nums dark:border-night-border dark:bg-night-elevated">
+                          <span className="text-ink-muted dark:text-night-muted">
                             {calculatedNights} {calculatedNights === 1 ? 'night' : 'nights'} × ₹{Number(bookingModal.hotel.price).toLocaleString('en-IN')}
                           </span>
-                          <span className="font-display font-black text-base">
+                          <span className="font-display text-lg font-medium text-ink dark:text-night-text">
                             ₹{estimatedTotal.toLocaleString('en-IN')}
                           </span>
                         </div>
                       )}
 
-                      {bookingError && <p role="alert" className="text-rose-600 font-bold">{bookingError}</p>}
+                      {bookingError && (
+                        <p role="alert" className="rounded-[10px] border border-clay/30 bg-clay-light px-3 py-2 text-xs text-clay-deep">
+                          {bookingError}
+                        </p>
+                      )}
 
                       <button
                         type="button"
                         disabled={bookingStatus === 'processing'}
                         onClick={confirmBooking}
-                        className="w-full py-3 rounded-2xl bg-cartoon-pink text-white font-display font-black text-xs border-2 border-[#1E1B4B] shadow-clayPink cartoon-btn disabled:opacity-60"
+                        className="btn-primary w-full py-3"
                       >
-                        {bookingStatus === 'processing' ? 'Confirming Reservation...' : 'Confirm Stay Reservation 🏨'}
+                        {bookingStatus === 'processing' ? 'Confirming…' : 'Confirm reservation'}
                       </button>
                     </div>
                   </>
                 )}
               </motion.div>
-            </div>
+            </motion.div>
           )}
         </AnimatePresence>
       </div>

@@ -18,7 +18,7 @@ const app = express();
 // Middleware
 const allowedOrigins = (
   process.env.CORS_ORIGINS ||
-  'https://city-explorer.antideploy.app,http://localhost:5173,http://localhost:5000'
+  'https://cityexplorer-black.vercel.app,https://city-explorer.antideploy.app,http://localhost:5173,http://localhost:5000'
 )
   .split(',')
   .map((o) => o.trim())
@@ -32,7 +32,17 @@ app.use(
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:', 'https://images.unsplash.com', 'https://*.googleusercontent.com'],
+        imgSrc: [
+          "'self'",
+          'data:',
+          'blob:',
+          'https://images.unsplash.com',
+          'https://*.googleusercontent.com',
+          'https://server.arcgisonline.com',
+          'https://*.basemaps.cartocdn.com',
+          'https://*.tile.openstreetmap.org',
+          'https://tile.openstreetmap.org'
+        ],
         connectSrc: ["'self'", 'https://nominatim.openstreetmap.org', 'https://api.open-meteo.com'],
         frameSrc: ["'self'", 'https://www.google.com']
       }

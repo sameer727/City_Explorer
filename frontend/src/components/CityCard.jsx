@@ -1,87 +1,69 @@
-import { motion } from 'framer-motion';
-import { MapPin, Star, Sparkles } from 'lucide-react';
-import { cityImage, pseudoRating } from '../lib/mock';
+import { MapPin, ArrowUpRight } from 'lucide-react';
+import { cityImage } from '../lib/mock';
 
-export default function CityCard({ city, onClick, onImageClick }) {
-  const rating = pseudoRating(city._id);
+export default function CityCard({ city, onClick, onImageClick, selected = false, compact = false }) {
   const imageUrl = city.imageUrl || cityImage(city.cityName);
 
   return (
-    <motion.article
+    <article
       tabIndex={0}
       role="button"
       aria-label={`Explore ${city.cityName}`}
+      aria-pressed={selected}
+      onClick={onClick}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onClick?.();
         }
       }}
-      whileHover={{ y: -4, scale: 1.01 }}
-      transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-      className="group relative overflow-hidden rounded-[2.5rem] border-4 border-[#1E1B4B] bg-white dark:bg-slate-950 shadow-clay cartoon-card text-left flex flex-col cursor-pointer"
-      onClick={onClick}
+      className={`editorial-card editorial-card-interactive group flex h-full cursor-pointer flex-col overflow-hidden text-left ${
+        selected ? 'border-forest ring-2 ring-forest/20 dark:border-mustard dark:ring-mustard/25' : ''
+      }`}
     >
-      {/* City Image Header */}
-      <div className="relative h-56 overflow-hidden border-b-4 border-[#1E1B4B]">
+      <div className={`relative overflow-hidden bg-sand-soft ${compact ? 'aspect-[16/10]' : 'aspect-[4/3]'}`}>
         <img
           src={imageUrl}
-          alt={city.cityName}
+          alt={`${city.cityName}, ${city.country || 'India'}`}
           loading="lazy"
           onError={(e) => {
             e.target.onerror = null;
             e.target.src = cityImage(city.cityName);
           }}
-          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
           onClick={(e) => {
             if (onImageClick) {
               e.stopPropagation();
               onImageClick();
             }
           }}
+          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#1E1B4B]/85 via-transparent to-transparent" />
-
-        {/* Tier Cartoon Badge */}
         {city.tier && (
-          <div className="absolute left-4 top-4 rounded-full border-2 border-[#1E1B4B] bg-cartoon-yellow px-3 py-1 font-display text-[10px] font-black uppercase text-[#1E1B4B] shadow-sm">
-            {city.tier} ⭐
-          </div>
+          <span className="absolute left-3.5 top-3.5 rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-medium text-ink shadow-soft backdrop-blur-sm">
+            {city.tier}
+          </span>
         )}
+      </div>
 
-        {/* Rating Badge */}
-        <div className="absolute right-4 top-4 flex items-center gap-1 rounded-full border-2 border-[#1E1B4B] bg-white/95 px-3 py-1 font-display text-xs font-black text-[#1E1B4B] tabular-nums">
-          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-          <span>{rating}</span>
-        </div>
-
-        {/* City Title Overlay */}
-        <div className="absolute bottom-4 left-5 right-5 text-white">
-          <h3 className="font-display text-2xl font-black tracking-tight drop-shadow flex items-center gap-2">
-            {city.cityName} <Sparkles className="h-4 w-4 text-cartoon-yellow opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+      <div className={`flex flex-1 flex-col justify-between ${compact ? 'p-4' : 'p-5'}`}>
+        <div>
+          <p className="flex items-center gap-1 text-xs font-medium text-ink-muted dark:text-night-muted">
+            <MapPin className="h-3.5 w-3.5 text-clay" />
+            <span>{city.country || 'India'}</span>
+          </p>
+          <h3 className={`mt-1.5 font-display font-medium text-ink dark:text-night-text ${compact ? 'text-lg' : 'text-xl'}`}>
+            {city.cityName}
           </h3>
-          <p className="flex items-center gap-1 text-xs font-bold text-sky-200">
-            <MapPin className="h-3.5 w-3.5 text-cartoon-pink" />
-            {city.country || 'India'}
+          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-ink-muted dark:text-night-muted">
+            {city.description}
           </p>
         </div>
-      </div>
 
-      {/* Description Body */}
-      <div className="p-5 flex-1 flex flex-col justify-between">
-        <p className="text-xs font-bold leading-relaxed text-slate-600 dark:text-slate-300 line-clamp-2">
-          {city.description}
-        </p>
-
-        <div className="mt-4 pt-3 border-t-2 border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <span className="text-[11px] font-black font-display text-cartoon-pink">
-            Explore Landmarks →
-          </span>
-          <span className="w-8 h-8 rounded-full bg-cartoon-yellowSoft border-2 border-[#1E1B4B] flex items-center justify-center font-black text-xs text-[#1E1B4B]">
-            ✨
-          </span>
+        <div className="mt-4 flex items-center justify-between border-t border-sand/70 pt-3 text-xs font-medium text-forest dark:border-night-border dark:text-sage">
+          <span>Explore city</span>
+          <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }

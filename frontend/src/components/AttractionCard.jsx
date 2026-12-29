@@ -1,13 +1,21 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { MapPin, Star, Heart } from 'lucide-react';
-import { attractionImage, pseudoRating } from '../lib/mock';
+import { MapPin, Star, Heart, Plus } from 'lucide-react';
+import { attractionImage } from '../lib/mock';
 import { attractionApi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
-export default function AttractionCard({ attraction, distanceKm, saved, onSave }) {
+export default function AttractionCard({
+  attraction,
+  distanceKm,
+  saved,
+  onSave,
+  onSelect,
+  onAddToTrip,
+  selected = false,
+  compact = false
+}) {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
   const toast = useToast();
@@ -20,11 +28,16 @@ export default function AttractionCard({ attraction, distanceKm, saved, onSave }
     }
   }, [saved]);
 
-  const rating = attraction.rating ? Number(attraction.rating).toFixed(1) : pseudoRating(attraction._id);
+  const hasRealRating = typeof attraction.rating === 'number' && Number.isFinite(attraction.rating);
+  const ratingLabel = hasRealRating ? attraction.rating.toFixed(1) : null;
   const imageUrl = attraction.imageUrl || attractionImage(attraction.name);
   const isSaved = saved !== undefined ? Boolean(saved) : localSaved;
 
   const handleCardClick = () => {
+    if (onSelect) {
+      onSelect(attraction);
+      return;
+    }
     navigate(`/places/${attraction._id}`);
   };
 
@@ -53,21 +66,26 @@ export default function AttractionCard({ attraction, distanceKm, saved, onSave }
       if (isSaved) {
         await attractionApi.removeFavorite(attraction._id);
         setLocalSaved(false);
-        toast.info(`Removed ${attraction.name} from wishlist.`);
+        toast.info(`Removed ${attraction.name} from saved places.`);
       } else {
         await attractionApi.addFavorite(attraction._id);
         setLocalSaved(true);
-        toast.success(`Saved ${attraction.name} to wishlist!`);
+        toast.success(`Saved ${attraction.name}.`);
       }
     } catch {
-      toast.error('Could not update wishlist. Please sign in again.');
+      toast.error('Could not update saved places. Please sign in again.');
     } finally {
       setToggling(false);
     }
   };
 
+  const handleTripClick = (e) => {
+    e.stopPropagation();
+    onAddToTrip?.(attraction);
+  };
+
   return (
-    <motion.article
+    <article
       onClick={handleCardClick}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -77,78 +95,99 @@ export default function AttractionCard({ attraction, distanceKm, saved, onSave }
       }}
       tabIndex={0}
       role="button"
-      aria-label={`View details for ${attraction.name} in ${attraction.cityName}`}
-      whileHover={{ y: -4, scale: 1.01 }}
-      transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-      className="group relative overflow-hidden rounded-[2.2rem] border-4 border-[#1E1B4B] bg-white dark:bg-slate-950 shadow-clay cartoon-card text-left flex flex-col cursor-pointer"
+      aria-label={`View ${attraction.name} in ${attraction.cityName}`}
+      aria-pressed={onSelect ? selected : undefined}
+      className={`editorial-card editorial-card-interactive group flex h-full cursor-pointer flex-col overflow-hidden text-left ${
+        selected ? 'border-forest ring-2 ring-forest/20 dark:border-mustard dark:ring-mustard/25' : ''
+      }`}
     >
-      <div className="relative h-48 overflow-hidden border-b-4 border-[#1E1B4B]">
+      <div className={`relative overflow-hidden bg-sand-soft ${compact ? 'aspect-[16/10]' : 'aspect-[4/3]'}`}>
         <img
           src={imageUrl}
-          alt={attraction.name}
+          alt={`${attraction.name}, ${attraction.cityName}`}
           loading="lazy"
           onError={(e) => {
             e.target.onerror = null;
             e.target.src = attractionImage(attraction.name);
           }}
-          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#1E1B4B]/75 via-transparent to-transparent" />
 
-        {/* Category Badge */}
         {attraction.category && (
-          <div className="absolute left-3 top-3 rounded-full border-2 border-[#1E1B4B] bg-cartoon-pink px-3 py-1 font-display text-[10px] font-black uppercase text-white shadow-clayPink">
+          <span className="absolute left-3 top-3 rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-medium text-ink shadow-soft backdrop-blur-sm">
             {attraction.category}
-          </div>
+          </span>
         )}
 
-        {/* Rating Badge */}
-        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full border-2 border-[#1E1B4B] bg-white px-3 py-1 font-display text-xs font-black text-[#1E1B4B] tabular-nums">
-          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-          <span>{rating}</span>
-        </div>
+        <button
+          type="button"
+          disabled={toggling}
+          onClick={handleFavoriteClick}
+          aria-label={isSaved ? `Remove ${attraction.name} from saved places` : `Save ${attraction.name}`}
+          className={`absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full shadow-soft backdrop-blur-sm transition ${
+            isSaved
+              ? 'bg-clay text-white'
+              : 'bg-white/92 text-ink hover:bg-white hover:text-clay'
+          }`}
+        >
+          <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} strokeWidth={1.8} />
+        </button>
       </div>
 
-      <div className="p-5 flex-1 flex flex-col justify-between">
+      <div className={`flex flex-1 flex-col justify-between ${compact ? 'p-4' : 'p-5'}`}>
         <div>
-          <h3 className="font-display text-lg font-black text-[#1E1B4B] dark:text-white line-clamp-1">
-            {attraction.name}
-          </h3>
+          <div className="flex items-start justify-between gap-2">
+            <h3 className={`line-clamp-1 font-display font-medium text-ink dark:text-night-text ${compact ? 'text-base' : 'text-lg'}`}>
+              {attraction.name}
+            </h3>
+            {ratingLabel && (
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink tabular-nums dark:text-night-text">
+                <Star className="h-3.5 w-3.5 fill-mustard text-mustard" />
+                {ratingLabel}
+              </span>
+            )}
+          </div>
 
-          <p className="mt-1 flex items-center gap-1 text-xs font-extrabold text-sky-600 dark:text-cartoon-blue">
-            <MapPin className="h-3.5 w-3.5 text-cartoon-pink shrink-0" />
+          <p className="mt-1 flex items-center gap-1 text-xs text-ink-muted dark:text-night-muted">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-clay" />
             <span>{attraction.cityName}</span>
             {typeof distanceKm === 'number' && (
-              <span className="ml-1 text-[10px] text-emerald-700 dark:text-emerald-400 font-black tabular-nums">
-                · {distanceKm.toFixed(1)} km away
+              <span className="tabular-nums text-forest dark:text-sage">
+                · {distanceKm.toFixed(1)} km
               </span>
             )}
           </p>
 
-          <p className="mt-2 text-xs font-bold text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-muted dark:text-night-muted">
             {attraction.description}
           </p>
         </div>
 
-        <div className="mt-4 pt-3 border-t-2 border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <span className="text-[11px] font-black font-display text-cartoon-purple">
-            View Landmark Details →
-          </span>
+        <div className="mt-4 flex items-center justify-between gap-2 border-t border-sand/70 pt-3 dark:border-night-border">
           <button
             type="button"
-            disabled={toggling}
-            onClick={handleFavoriteClick}
-            aria-label={isSaved ? `Remove ${attraction.name} from wishlist` : `Save ${attraction.name} to wishlist`}
-            className={`w-8 h-8 rounded-full border-2 border-[#1E1B4B] flex items-center justify-center transition cartoon-btn ${
-              isSaved
-                ? 'bg-cartoon-pink text-white'
-                : 'bg-cartoon-pinkSoft text-cartoon-pink hover:bg-cartoon-pink hover:text-white'
-            }`}
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/places/${attraction._id}`);
+            }}
+            className="text-xs font-medium text-forest hover:underline dark:text-sage"
           >
-            <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />
+            View details
           </button>
+
+          {onAddToTrip && (
+            <button
+              type="button"
+              onClick={handleTripClick}
+              aria-label={`Add ${attraction.name} to a trip`}
+              className="inline-flex items-center gap-1 rounded-[10px] border border-sand bg-canvas px-2.5 py-1 text-xs font-medium text-ink transition hover:border-forest/40 hover:bg-forest-light hover:text-forest dark:border-night-border dark:bg-night-elevated dark:text-night-text"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Trip
+            </button>
+          )}
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }

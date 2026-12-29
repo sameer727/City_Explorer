@@ -1,7 +1,9 @@
 import axios from 'axios';
+import { getAttractionCoords } from './coordinates';
 
 const GEO_URL = 'https://nominatim.openstreetmap.org/search';
 const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast';
+const REQUEST_TIMEOUT_MS = 8000;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const LOCATION_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -49,6 +51,7 @@ function getWeatherLabel(code) {
 
 async function geocodePlace(query) {
   const response = await axios.get(GEO_URL, {
+    timeout: REQUEST_TIMEOUT_MS,
     params: {
       q: query,
       format: 'jsonv2',
@@ -79,17 +82,21 @@ export async function fetchCurrentWeatherForAttraction(attraction) {
   }
 
   try {
-    const location = await fetchCoordinatesForAttraction(attraction);
+    const knownCoords = getAttractionCoords(attraction);
+    const location = knownCoords
+      ? { latitude: knownCoords.lat, longitude: knownCoords.lng }
+      : await fetchCoordinatesForAttraction(attraction);
 
     if (!location) {
       return null;
     }
 
     const weatherResponse = await axios.get(WEATHER_URL, {
+      timeout: REQUEST_TIMEOUT_MS,
       params: {
         latitude: location.latitude,
         longitude: location.longitude,
-        current: ['temperature_2m', 'apparent_temperature', 'weather_code', 'wind_speed_10m'],
+        current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m',
         timezone: 'auto'
       }
     });

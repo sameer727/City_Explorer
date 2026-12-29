@@ -17,7 +17,8 @@ CityExplorer is a full-stack travel discovery platform built with React, Vite, T
 | Landmark explorer | Browse **43 landmarks** with category filtering (`Nature`, `Historical`, `Spiritual`, `Landmark`, `Art`), ratings, and dedicated detail pages (`/places/:id`). | Implemented |
 | Nearby spots | Optional browser geolocation with distance sorting using Nominatim geocoding. | Implemented |
 | Live weather | Current temperature, condition label, and wind speed via Open-Meteo on landmark pages. | Implemented |
-| Interactive map | Embedded Google Maps view and external "Open Google Maps" link on each landmark page. | Implemented |
+| Interactive map | Split-screen Leaflet explorer using Esri World Topo Map tiles with custom pins, card↔marker synchronization, category filtering, and mobile List/Map toggle. | Implemented |
+| My Trips & itineraries | Create browser-local trip itineraries, add/remove/reorder stops, and visualize numbered routes on Leaflet maps alongside backend-backed hotel bookings (`/trips`, `/my-bookings`). | Implemented |
 | Wishlist / favorites | Save and remove landmarks with JWT-authenticated persistence and a dedicated `/favorites` page. | Implemented |
 | Reviews & ratings | View public landmark reviews (with optional Google Places integration) and post authenticated reviews. | Implemented |
 | Hotels & bookings | Browse **16 hotels**, search by city/name, calculate nights and total price live, create reservations, and manage/cancel bookings under `/my-bookings`. | Implemented |
@@ -34,7 +35,8 @@ CityExplorer is a full-stack travel discovery platform built with React, Vite, T
 |---|---|
 | Frontend framework | React 18 (`react-router-dom` v6) |
 | Build tool | Vite 5 |
-| Styling | Tailwind CSS 3 (`Fredoka` + `Nunito` typography, claymorphism theme) |
+| Styling | Tailwind CSS 3 (`Fraunces` + `Inter` typography, editorial travel theme) |
+| Maps | Leaflet (Esri World Topo Map tiles, custom pins, route polylines) |
 | Motion & icons | Framer Motion, Lucide React |
 | HTTP client | Axios |
 | Backend framework | Express 5 (CommonJS) |

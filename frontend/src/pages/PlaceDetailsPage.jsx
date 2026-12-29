@@ -1,13 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CloudSun, Clock3, Heart, Loader2, MapPinned, Star, Ticket, Wind, X, ExternalLink, MapPin } from 'lucide-react';
+import {
+  ArrowLeft,
+  CloudSun,
+  ExternalLink,
+  Heart,
+  Loader2,
+  MapPin,
+  Plus,
+  Star,
+  Wind,
+  X,
+  Maximize2
+} from 'lucide-react';
 import { attractionApi } from '../lib/api';
-import { attractionImage, pseudoRating } from '../lib/mock';
+import { attractionImage } from '../lib/mock';
+import { getAttractionCoords } from '../lib/coordinates';
 import { fetchCurrentWeatherForAttraction } from '../lib/weather';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import PageTransition from '../components/PageTransition';
+import InteractiveMap from '../components/InteractiveMap';
+import AttractionCard from '../components/AttractionCard';
+import AddToTripModal from '../components/AddToTripModal';
 import CitySurvivalGuide from '../components/CitySurvivalGuide';
 import TripBudgetCalculator from '../components/TripBudgetCalculator';
 
@@ -18,20 +34,19 @@ export default function PlaceDetailsPage() {
   const toast = useToast();
 
   const [attraction, setAttraction] = useState(null);
+  const [allAttractions, setAllAttractions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [reviews, setReviews] = useState([]);
   const [error, setError] = useState('');
-  const [weather, setWeather] = useState(undefined);
+  const [weather, setWeather] = useState(null);
 
-  // Lightbox state
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [tripModalPlace, setTripModalPlace] = useState(null);
 
-  // Review form state
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
 
-  // Favorites state
   const [isSaved, setIsSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -50,12 +65,15 @@ export default function PlaceDetailsPage() {
       setError('');
       try {
         const listResponse = await attractionApi.list();
-        const place = (listResponse.data || []).find((item) => item._id === id);
+        const list = listResponse.data || [];
+        const place = list.find((item) => item._id === id);
         if (cancelled) return;
+
+        setAllAttractions(list);
 
         if (!place) {
           setAttraction(null);
-          setError('Landmark not found.');
+          setError('Place not found.');
           return;
         }
 
@@ -65,22 +83,17 @@ export default function PlaceDetailsPage() {
         if (!cancelled) setReviews(reviewResponse.data || []);
 
         if (isLoggedIn) {
-          try {
-            const favRes = await attractionApi.favorites();
-            if (!cancelled && favRes.data?.some((f) => f._id === place._id)) {
-              setIsSaved(true);
-            }
-          } catch {
-            // Ignore unauthorized check
+          const favRes = await attractionApi.favorites().catch(() => ({ data: [] }));
+          if (!cancelled) {
+            setIsSaved(Boolean(favRes.data?.some((f) => f._id === place._id)));
           }
         }
       } catch {
-        if (!cancelled) setError('Could not load landmark details. Please try again.');
+        if (!cancelled) setError('Could not load destination details.');
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
-
     loadData();
     return () => { cancelled = true; };
   }, [id, isLoggedIn]);
@@ -88,15 +101,26 @@ export default function PlaceDetailsPage() {
   useEffect(() => {
     if (!attraction) return;
     let cancelled = false;
-
-    const loadWeather = async () => {
-      const weatherData = await fetchCurrentWeatherForAttraction(attraction);
-      if (!cancelled) setWeather(weatherData);
-    };
-
-    loadWeather();
+    setWeather(null);
+    fetchCurrentWeatherForAttraction(attraction).then((data) => {
+      if (!cancelled) setWeather(data);
+    });
     return () => { cancelled = true; };
   }, [attraction]);
+
+  const coords = useMemo(() => getAttractionCoords(attraction), [attraction]);
+
+  const nearbyPlaces = useMemo(() => {
+    if (!attraction) return [];
+    const sameCity = allAttractions.filter(
+      (a) => a._id !== attraction._id && a.cityName?.toLowerCase() === attraction.cityName?.toLowerCase()
+    );
+    if (sameCity.length >= 2) return sameCity.slice(0, 3);
+    const sameCat = allAttractions.filter(
+      (a) => a._id !== attraction._id && a.category === attraction.category && !sameCity.some((s) => s._id === a._id)
+    );
+    return [...sameCity, ...sameCat].slice(0, 3);
+  }, [allAttractions, attraction]);
 
   const mapQuery = useMemo(() => {
     if (!attraction) return '';
@@ -106,54 +130,50 @@ export default function PlaceDetailsPage() {
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
     if (!reviewComment.trim()) return;
-
     if (!isLoggedIn) {
       toast.info('Please sign in to post a review.');
       navigate('/login');
       return;
     }
-
     setSubmittingReview(true);
     try {
       const formData = new FormData();
       formData.append('attractionId', attraction._id);
       formData.append('rating', reviewRating);
       formData.append('comment', reviewComment.trim());
-
       await attractionApi.addReview(formData);
       const reviewResponse = await attractionApi.reviews(attraction._id);
       setReviews(reviewResponse.data || []);
       setReviewComment('');
       setReviewRating(5);
-      toast.success('Review posted! Thanks for sharing your experience.');
+      toast.success('Review posted.');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not post review. Please try again.');
+      toast.error(err.response?.data?.message || 'Could not post review.');
     } finally {
       setSubmittingReview(false);
     }
   };
 
   const handleSave = async () => {
-    if (saving) return;
+    if (saving || !attraction) return;
     if (!isLoggedIn) {
-      toast.info('Please sign in to save places to your wishlist.');
+      toast.info('Please sign in to save places.');
       navigate('/login');
       return;
     }
-
     setSaving(true);
     try {
       if (isSaved) {
         await attractionApi.removeFavorite(attraction._id);
         setIsSaved(false);
-        toast.info(`Removed ${attraction.name} from wishlist.`);
+        toast.info(`Removed ${attraction.name} from saved places.`);
       } else {
         await attractionApi.addFavorite(attraction._id);
         setIsSaved(true);
-        toast.success(`Saved ${attraction.name} to wishlist!`);
+        toast.success(`Saved ${attraction.name}.`);
       }
     } catch {
-      toast.error('Could not update wishlist.');
+      toast.error('Could not update saved places.');
     } finally {
       setSaving(false);
     }
@@ -162,12 +182,12 @@ export default function PlaceDetailsPage() {
   if (loading) {
     return (
       <PageTransition>
-        <section className="mx-auto max-w-4xl py-12 text-center">
-          <div className="p-8 rounded-[2.5rem] bg-white dark:bg-slate-950 border-4 border-[#1E1B4B] shadow-clay font-display">
-            <Loader2 className="h-10 w-10 animate-spin text-cartoon-pink mx-auto mb-3" />
-            <p className="font-bold text-slate-500">Loading landmark details...</p>
+        <div className="mx-auto flex min-h-[55vh] max-w-[1200px] items-center justify-center px-4 py-20">
+          <div className="flex flex-col items-center gap-3 text-ink-muted dark:text-night-muted">
+            <Loader2 className="h-7 w-7 animate-spin text-forest dark:text-mustard" />
+            <p className="text-sm">Loading destination…</p>
           </div>
-        </section>
+        </div>
       </PageTransition>
     );
   }
@@ -175,262 +195,315 @@ export default function PlaceDetailsPage() {
   if (!attraction) {
     return (
       <PageTransition>
-        <section className="mx-auto max-w-2xl py-12 text-center">
-          <div className="p-8 rounded-[2.5rem] bg-white dark:bg-slate-950 border-4 border-[#1E1B4B] shadow-clay font-display space-y-4">
-            <h2 className="text-2xl font-black text-[#1E1B4B] dark:text-white">
-              {error || 'Landmark not found'}
-            </h2>
-            <p className="text-xs font-bold text-slate-500">
-              This landmark may have moved or the link is incorrect.
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/explore')}
-              className="cartoon-btn px-6 py-2.5 rounded-full bg-cartoon-pink text-white font-display font-black text-xs border-2 border-[#1E1B4B] shadow-clayPink"
-            >
-              Back to Explore 🧭
-            </button>
-          </div>
-        </section>
+        <div className="mx-auto max-w-lg px-4 py-24 text-center">
+          <h1 className="font-display text-3xl text-ink dark:text-night-text">
+            {error || 'Destination not found'}
+          </h1>
+          <p className="mt-2 text-sm text-ink-muted dark:text-night-muted">
+            This place may have moved or the link may be outdated.
+          </p>
+          <Link to="/explore" className="btn-primary mt-6">
+            Back to Explore
+          </Link>
+        </div>
       </PageTransition>
     );
   }
 
+  const imageUrl = attraction.imageUrl || attractionImage(attraction.name);
+  const hasRealRating = typeof attraction.rating === 'number' && Number.isFinite(attraction.rating);
+
   return (
     <PageTransition>
-      {/* Lightbox Modal */}
+      <AddToTripModal place={tripModalPlace} onClose={() => setTripModalPlace(null)} />
+
+      {/* Image Lightbox */}
       <AnimatePresence>
         {isLightboxOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-md"
             onClick={() => setIsLightboxOpen(false)}
+            className="fixed inset-0 z-[95] flex items-center justify-center bg-ink/90 p-4 backdrop-blur-sm"
           >
             <button
               type="button"
               aria-label="Close enlarged photo"
               onClick={() => setIsLightboxOpen(false)}
-              className="absolute right-6 top-6 text-white hover:text-cartoon-pink p-2 rounded-full bg-white/10"
+              className="absolute right-5 top-5 rounded-full bg-white/15 p-2.5 text-white hover:bg-white/25"
             >
-              <X className="h-7 w-7" />
+              <X className="h-5 w-5" />
             </button>
             <img
-              src={attraction.imageUrl || attractionImage(attraction.name)}
+              src={imageUrl}
               alt={attraction.name}
               onClick={(e) => e.stopPropagation()}
-              className="max-h-[90vh] max-w-[90vw] rounded-3xl border-4 border-white shadow-2xl object-contain"
+              className="max-h-[88vh] max-w-[92vw] rounded-[20px] object-contain shadow-2xl"
             />
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="text-left my-2">
-        {/* Main Place Card */}
-        <article className="overflow-hidden rounded-[2.8rem] bg-white dark:bg-slate-950 border-4 border-[#1E1B4B] shadow-clay">
-          <div className="relative h-72 sm:h-96 overflow-hidden border-b-4 border-[#1E1B4B] cursor-pointer group" onClick={() => setIsLightboxOpen(true)}>
-            <img
-              src={attraction.imageUrl || attractionImage(attraction.name)}
-              alt={attraction.name}
-              onError={(e) => {
-                e.target.onerror = null;
-                e.target.src = attractionImage(attraction.name);
-              }}
-              className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#1E1B4B]/85 via-transparent to-transparent" />
+      <div className="mx-auto max-w-[1280px] px-4 py-8 text-left sm:px-6 lg:px-8">
+        {/* Top Breadcrumb Bar */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 rounded-[10px] border border-sand bg-white px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-sand-soft dark:border-night-border dark:bg-night-surface dark:text-night-text"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back
+          </button>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <CitySurvivalGuide cityName={attraction.cityName} />
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(-1);
-              }}
-              className="absolute left-4 top-4 bg-white dark:bg-slate-900 text-[#1E1B4B] dark:text-white px-4 py-1.5 rounded-full font-display font-black text-xs border-2 border-[#1E1B4B] shadow-sm cartoon-btn"
+              onClick={() => setTripModalPlace(attraction)}
+              className="btn-secondary px-3.5 py-2 text-xs"
             >
-              ← Back
+              <Plus className="h-3.5 w-3.5" />
+              Add to trip
             </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className={`inline-flex items-center gap-1.5 rounded-[12px] px-4 py-2 text-xs font-medium transition ${
+                isSaved
+                  ? 'bg-clay text-white hover:bg-clay-deep'
+                  : 'bg-forest text-white hover:bg-forest-hover'
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+              {isSaved ? 'Saved' : 'Save place'}
+            </button>
+          </div>
+        </div>
 
-            <div className="absolute top-4 right-4" onClick={(e) => e.stopPropagation()}>
-              <CitySurvivalGuide cityName={attraction.cityName} />
-            </div>
+        {/* Hero Photo */}
+        <button
+          type="button"
+          onClick={() => setIsLightboxOpen(true)}
+          className="group relative block aspect-[16/9] max-h-[500px] w-full overflow-hidden rounded-[24px] border border-sand bg-sand-soft text-left shadow-card sm:aspect-[21/9] dark:border-night-border"
+        >
+          <img
+            src={imageUrl}
+            alt={attraction.name}
+            onError={(e) => {
+              e.target.onerror = null;
+              e.target.src = attractionImage(attraction.name);
+            }}
+            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-transparent to-transparent" />
+          <span className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-ink shadow-soft backdrop-blur-sm">
+            <Maximize2 className="h-3.5 w-3.5" />
+            View photo
+          </span>
+        </button>
 
-            <div className="absolute bottom-6 left-6 right-6 text-white flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <span className="bg-cartoon-pink text-white px-3 py-1 rounded-full text-xs font-black uppercase border-2 border-[#1E1B4B]">
-                  {attraction.category || 'Landmark'}
+        {/* Main Content Grid */}
+        <div className="mt-10 grid gap-10 lg:grid-cols-[1.45fr_1fr]">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium">
+              {attraction.category && (
+                <span className="rounded-full bg-sage-light px-3 py-1 text-forest dark:bg-night-elevated dark:text-sage">
+                  {attraction.category}
                 </span>
-                <h1 className="font-display text-3xl sm:text-5xl font-black mt-2 drop-shadow">
-                  {attraction.name}
-                </h1>
-                <p className="text-xs font-bold text-sky-200 flex items-center gap-1 mt-1">
-                  <MapPin className="h-4 w-4 text-cartoon-yellow" /> {attraction.cityName}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                disabled={saving}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleSave();
-                }}
-                className={`cartoon-btn px-4 py-2 rounded-full font-display font-black text-xs border-2 border-[#1E1B4B] shadow-clayPink flex items-center gap-1.5 ${
-                  isSaved ? 'bg-cartoon-pink text-white' : 'bg-white text-[#1E1B4B]'
-                }`}
-              >
-                <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />
-                {isSaved ? 'Saved to Wishlist' : 'Add to Wishlist'}
-              </button>
+              )}
+              <span className="inline-flex items-center gap-1 text-ink-muted dark:text-night-muted">
+                <MapPin className="h-3.5 w-3.5 text-clay" />
+                {attraction.cityName}
+              </span>
+              {hasRealRating && (
+                <span className="inline-flex items-center gap-1 text-ink tabular-nums dark:text-night-text">
+                  <Star className="h-3.5 w-3.5 fill-mustard text-mustard" />
+                  {attraction.rating.toFixed(1)}
+                </span>
+              )}
             </div>
+
+            <h1 className="mt-4 font-display text-3xl font-normal leading-tight text-ink sm:text-5xl dark:text-night-text">
+              {attraction.name}
+            </h1>
+
+            <p className="mt-5 max-w-[68ch] text-base leading-relaxed text-ink-muted dark:text-night-muted">
+              {attraction.description}
+            </p>
+
+            {/* Live Weather Card (only real data from Open-Meteo) */}
+            <div className="mt-8 rounded-[20px] border border-sand bg-white p-5 dark:border-night-border dark:bg-night-surface">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-mustard-light text-mustard-deep dark:bg-night-elevated dark:text-mustard">
+                    <CloudSun className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-medium text-ink-muted dark:text-night-muted">
+                      Current weather in {attraction.cityName}
+                    </p>
+                    {weather ? (
+                      <p className="mt-0.5 flex flex-wrap items-center gap-2 text-sm font-medium text-ink tabular-nums dark:text-night-text">
+                        <span>{Math.round(weather.temperature)}°C</span>
+                        <span className="text-ink-muted dark:text-night-muted">· {weather.conditionLabel}</span>
+                        <span className="inline-flex items-center gap-1 text-ink-muted dark:text-night-muted">
+                          · <Wind className="h-3.5 w-3.5" /> {Math.round(weather.windSpeed)} km/h
+                        </span>
+                      </p>
+                    ) : (
+                      <p className="mt-0.5 text-sm text-ink-subtle dark:text-night-muted">
+                        Weather conditions currently unavailable
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${mapQuery}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-secondary px-4 py-2 text-xs"
+                >
+                  Directions
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </div>
+
+            {/* Reviews */}
+            <section className="mt-12 border-t border-sand pt-10 dark:border-night-border">
+              <h2 className="font-display text-2xl font-normal text-ink dark:text-night-text">
+                Traveler reviews ({reviews.length})
+              </h2>
+
+              <form
+                onSubmit={handleReviewSubmit}
+                className="mt-5 rounded-[20px] border border-sand bg-white p-5 dark:border-night-border dark:bg-night-surface"
+              >
+                <div className="mb-3 flex items-center gap-1" role="radiogroup" aria-label="Rating">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      aria-label={`Rate ${star} stars`}
+                      onClick={() => setReviewRating(star)}
+                      className="rounded-md p-1 transition hover:bg-sand-soft dark:hover:bg-night-elevated"
+                    >
+                      <Star
+                        className={`h-5 w-5 ${
+                          star <= reviewRating ? 'fill-mustard text-mustard' : 'text-sand-strong dark:text-night-border'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+
+                <textarea
+                  rows={3}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Share tips or impressions from your visit..."
+                  className="editorial-input"
+                  required
+                />
+
+                <div className="mt-3 flex justify-end">
+                  <button type="submit" disabled={submittingReview} className="btn-primary px-5 py-2 text-xs">
+                    {submittingReview ? 'Posting…' : 'Post review'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="mt-5 space-y-3">
+                {reviews.length === 0 ? (
+                  <p className="rounded-[16px] border border-dashed border-sand bg-white/50 px-5 py-6 text-sm text-ink-muted dark:border-night-border dark:bg-night-surface/50 dark:text-night-muted">
+                    No reviews yet for {attraction.name}. Share the first note above.
+                  </p>
+                ) : (
+                  reviews.map((r, idx) => (
+                    <div
+                      key={r._id || idx}
+                      className="rounded-[18px] border border-sand bg-white p-5 dark:border-night-border dark:bg-night-surface"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-ink dark:text-night-text">
+                          {r.user?.name || 'Traveler'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-ink tabular-nums dark:text-night-text">
+                          <Star className="h-3.5 w-3.5 fill-mustard text-mustard" />
+                          {r.rating}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm leading-relaxed text-ink-muted dark:text-night-muted">
+                        {r.comment}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
           </div>
 
-          <div className="grid gap-8 p-6 lg:grid-cols-[1.4fr_1fr] lg:p-8">
-            <div>
-              <div className="flex items-center gap-2 mb-4">
-                <span className="flex items-center gap-1 font-display font-black text-sm text-[#1E1B4B] dark:text-white bg-amber-100 dark:bg-amber-950/40 px-3 py-1 rounded-full border-2 border-[#1E1B4B] tabular-nums">
-                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> {attraction.rating ? Number(attraction.rating).toFixed(1) : pseudoRating(attraction._id)} / 5.0 Rating
+          {/* Right Sidebar: Interactive Map & Quick Estimator */}
+          <aside className="space-y-6">
+            <div className="overflow-hidden rounded-[22px] border border-sand bg-white shadow-soft dark:border-night-border dark:bg-night-surface">
+              <div className="flex items-center justify-between border-b border-sand px-5 py-3.5 dark:border-night-border">
+                <span className="text-xs font-semibold text-ink dark:text-night-text">
+                  Location on map
                 </span>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-forest hover:underline dark:text-mustard"
+                >
+                  Open Google Maps
+                  <ExternalLink className="h-3 w-3" />
+                </a>
               </div>
 
-              <p className="text-sm font-bold text-slate-600 dark:text-slate-300 leading-relaxed max-w-[70ch]">
-                {attraction.description}
-              </p>
-
-              {/* Info Badges */}
-              <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                <div className="p-4 rounded-2xl bg-cartoon-blueSoft border-2 border-[#1E1B4B]">
-                  <p className="font-display font-black text-xs text-sky-900 mb-1 flex items-center gap-1.5">
-                    <Clock3 className="h-4 w-4 text-sky-700" /> Opening Hours
-                  </p>
-                  <p className="text-xs font-bold text-slate-700">09:00 AM – 08:00 PM Daily</p>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-cartoon-yellowSoft border-2 border-[#1E1B4B]">
-                  <p className="font-display font-black text-xs text-amber-900 mb-1 flex items-center gap-1.5">
-                    <Ticket className="h-4 w-4 text-amber-700" /> Estimated Entry
-                  </p>
-                  <p className="text-xs font-bold text-slate-700 tabular-nums">₹50 – ₹1,500 per visitor</p>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-cartoon-mintSoft border-2 border-[#1E1B4B] sm:col-span-2">
-                  <p className="font-display font-black text-xs text-emerald-900 mb-1 flex items-center gap-1.5">
-                    <CloudSun className="h-4 w-4 text-emerald-700" /> Live Weather
-                  </p>
-                  {weather ? (
-                    <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-800 tabular-nums">
-                      <span className="bg-white px-2.5 py-1 rounded-full border border-[#1E1B4B]">
-                        {Math.round(weather.temperature)}°C
-                      </span>
-                      <span>{weather.conditionLabel}</span>
-                      <span className="flex items-center gap-1"><Wind className="h-3.5 w-3.5" /> {Math.round(weather.windSpeed)} km/h</span>
-                    </div>
-                  ) : (
-                    <p className="text-xs font-bold text-slate-700">Fetching live weather forecast... 🌤️</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Reviews Section */}
-              <div className="mt-8 border-t-2 border-slate-100 dark:border-slate-800 pt-6">
-                <h3 className="font-display font-black text-xl text-[#1E1B4B] dark:text-white mb-4">
-                  Traveler Reviews ({reviews.length}) 💬
-                </h3>
-
-                {/* Review Form */}
-                <form onSubmit={handleReviewSubmit} className="mb-6 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border-2 border-[#1E1B4B]">
-                  <div className="flex items-center gap-1 mb-3">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        aria-label={`Rate ${star} stars`}
-                        onClick={() => setReviewRating(star)}
-                        className="cartoon-btn p-0.5"
-                      >
-                        <Star className={`h-6 w-6 ${star <= reviewRating ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}`} />
-                      </button>
-                    ))}
-                  </div>
-
-                  <textarea
-                    rows={2}
-                    value={reviewComment}
-                    onChange={(e) => setReviewComment(e.target.value)}
-                    placeholder="Share your experience..."
-                    className="w-full p-3 rounded-xl border-2 border-[#1E1B4B] text-xs font-bold bg-white dark:bg-slate-950 focus:outline-none dark:text-white mb-3"
-                    required
+              <div className="h-72 w-full">
+                {coords ? (
+                  <InteractiveMap
+                    items={[{ id: attraction._id, name: attraction.name, lat: coords.lat, lng: coords.lng }]}
+                    selectedId={attraction._id}
+                    singleZoom={13}
+                    className="h-full w-full"
                   />
-
-                  <button
-                    type="submit"
-                    disabled={submittingReview}
-                    className="px-5 py-2 rounded-full bg-cartoon-pink text-white font-display font-black text-xs border-2 border-[#1E1B4B] shadow-clayPink cartoon-btn disabled:opacity-60"
-                  >
-                    {submittingReview ? 'Posting...' : 'Post Review 🚀'}
-                  </button>
-                </form>
-
-                {/* Review List */}
-                <div className="space-y-3">
-                  {reviews.length === 0 ? (
-                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                      No reviews yet — be the first traveler to review {attraction.name}!
-                    </p>
-                  ) : (
-                    reviews.map((r, idx) => (
-                      <div key={r._id || idx} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border-2 border-[#1E1B4B] text-left">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="font-display font-black text-xs text-[#1E1B4B] dark:text-white">
-                            {r.user?.name || 'Explorer'}
-                          </span>
-                          <span className="flex items-center gap-0.5 text-xs font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {r.rating}
-                          </span>
-                        </div>
-                        <p className="text-xs font-bold text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {r.comment}
-                        </p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Right Sidebar: Google Map & Trip Estimator */}
-            <aside className="space-y-6">
-              <div className="rounded-3xl border-3 border-[#1E1B4B] bg-white dark:bg-slate-950 overflow-hidden shadow-soft text-left">
-                <div className="p-3.5 bg-[#1E1B4B] text-white flex items-center justify-between border-b-2 border-[#312E81]">
-                  <span className="font-display font-black text-xs flex items-center gap-1.5">
-                    <MapPinned className="h-4 w-4 text-cartoon-pink" /> Interactive Map 🗺️
-                  </span>
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[10px] font-black text-cartoon-yellow hover:underline flex items-center gap-1"
-                  >
-                    Open Google Maps <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-
-                <div className="relative h-72 w-full bg-slate-100">
+                ) : (
                   <iframe
                     title={`Map of ${attraction.name}`}
                     src={`https://www.google.com/maps?q=${mapQuery}&output=embed`}
                     className="h-full w-full border-0"
                   />
-                </div>
+                )}
               </div>
+            </div>
 
-              {/* Trip Budget Quick Estimator */}
-              <TripBudgetCalculator defaultCity={attraction.cityName} />
-            </aside>
-          </div>
-        </article>
+            <TripBudgetCalculator defaultCity={attraction.cityName} compact />
+          </aside>
+        </div>
+
+        {/* Nearby / Related Places */}
+        {nearbyPlaces.length > 0 && (
+          <section className="mt-16 border-t border-sand pt-12 dark:border-night-border">
+            <h2 className="font-display text-2xl font-normal text-ink sm:text-3xl dark:text-night-text">
+              Nearby &amp; related places
+            </h2>
+            <div className="mt-6 grid gap-6 md:grid-cols-3">
+              {nearbyPlaces.map((place) => (
+                <AttractionCard
+                  key={place._id}
+                  attraction={place}
+                  onAddToTrip={setTripModalPlace}
+                />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </PageTransition>
   );

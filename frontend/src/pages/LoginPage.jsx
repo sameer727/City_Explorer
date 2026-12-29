@@ -4,6 +4,7 @@ import { authApi } from '../lib/api';
 import PageTransition from '../components/PageTransition';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { cityImage } from '../lib/mock';
 
 export default function LoginPage() {
   const { login, isLoggedIn } = useAuth();
@@ -15,22 +16,17 @@ export default function LoginPage() {
 
   if (isLoggedIn) return <Navigate to="/explore" replace />;
 
-  const onChange = (e) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-  };
+  const onChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
   const onSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
-
     try {
       const res = await authApi.login({ email: form.email, password: form.password });
-      if (!res.data?.token) {
-        throw new Error('No authentication token returned');
-      }
+      if (!res.data?.token) throw new Error('No authentication token returned');
       login(res.data.token);
-      toast.success('Welcome back! Ready to explore.');
+      toast.success('Welcome back.');
       navigate('/explore');
     } catch (err) {
       const message = err.response?.data?.message || 'Sign in failed. Please check your email and password.';
@@ -43,38 +39,40 @@ export default function LoginPage() {
 
   return (
     <PageTransition>
-      <div className="mx-auto grid min-h-[65vh] max-w-4xl items-center gap-10 py-6 text-left lg:grid-cols-2">
-        <div>
-          <span className="text-xs font-black uppercase tracking-wider text-cartoon-pink">
-            CityExplorer Travel 🎈
-          </span>
-          <h1 className="font-display text-4xl font-black text-[#1E1B4B] dark:text-white mt-2 leading-tight">
-            Sign In To Explore Cities! 🚀✨
-          </h1>
-          <p className="mt-3 text-sm font-bold text-slate-600 dark:text-slate-300 leading-relaxed">
-            Discover handpicked landmarks, book hotel stays, post reviews, and save your favorite spots.
-          </p>
+      <div className="mx-auto grid max-w-5xl items-stretch gap-8 px-4 py-12 text-left sm:px-6 lg:grid-cols-2 lg:px-8 lg:py-16">
+        <div className="relative hidden overflow-hidden rounded-[24px] border border-sand lg:block dark:border-night-border">
+          <img
+            src={cityImage('Jaipur')}
+            alt="Jaipur architecture"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/20 to-transparent" />
+          <div className="absolute bottom-8 left-8 right-8 text-white">
+            <h2 className="font-display text-3xl font-normal leading-snug">
+              Save places, post notes, and manage your upcoming stays.
+            </h2>
+            <p className="mt-2 text-sm text-white/80">
+              Sign in to pick up where you left off across India and worldwide.
+            </p>
+          </div>
         </div>
 
         <form
           onSubmit={onSubmit}
-          className="p-8 rounded-[2.5rem] bg-white dark:bg-slate-950 border-4 border-[#1E1B4B] shadow-clay"
+          className="flex flex-col justify-center rounded-[24px] border border-sand bg-white p-8 shadow-soft sm:p-10 dark:border-night-border dark:bg-night-surface"
         >
-          <div className="flex items-center gap-2 mb-6">
-            <div className="w-10 h-10 rounded-2xl bg-cartoon-yellow flex items-center justify-center text-xl border-2 border-[#1E1B4B]">
-              🔑
-            </div>
-            <div>
-              <h2 className="font-display font-black text-2xl text-[#1E1B4B] dark:text-white">
-                Welcome Back!
-              </h2>
-              <span className="text-[11px] font-bold text-cartoon-pink">Sign in to start exploring</span>
-            </div>
-          </div>
+          <h1 className="font-display text-3xl font-normal text-ink dark:text-night-text">
+            Sign in
+          </h1>
+          <p className="mt-1.5 text-sm text-ink-muted dark:text-night-muted">
+            Access your saved places, reviews, and hotel bookings.
+          </p>
 
-          <div className="space-y-4 text-xs font-bold">
+          <div className="mt-7 space-y-4">
             <div>
-              <label htmlFor="login-email" className="block text-slate-600 dark:text-slate-300 mb-1">Email Address</label>
+              <label htmlFor="login-email" className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-night-muted">
+                Email address
+              </label>
               <input
                 id="login-email"
                 name="email"
@@ -83,12 +81,14 @@ export default function LoginPage() {
                 onChange={onChange}
                 placeholder="you@example.com"
                 required
-                className="w-full p-3 rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 dark:bg-slate-900 focus:outline-none dark:text-white font-bold"
+                className="editorial-input"
               />
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-slate-600 dark:text-slate-300 mb-1">Password</label>
+              <label htmlFor="login-password" className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-night-muted">
+                Password
+              </label>
               <input
                 id="login-password"
                 name="password"
@@ -97,29 +97,25 @@ export default function LoginPage() {
                 onChange={onChange}
                 placeholder="••••••••"
                 required
-                className="w-full p-3 rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 dark:bg-slate-900 focus:outline-none dark:text-white font-bold"
+                className="editorial-input"
               />
             </div>
           </div>
 
           {error && (
-            <p role="alert" className="mt-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-300">
+            <p role="alert" className="mt-4 rounded-[10px] border border-clay/30 bg-clay-light px-3 py-2 text-xs text-clay-deep">
               {error}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-6 w-full py-3.5 rounded-full bg-cartoon-pink text-white font-display font-black text-sm border-2 border-[#1E1B4B] shadow-clayPink cartoon-btn disabled:opacity-60"
-          >
-            {loading ? 'Signing In...' : 'Sign In To Explore 🚀'}
+          <button type="submit" disabled={loading} className="btn-primary mt-6 w-full py-3">
+            {loading ? 'Signing in…' : 'Sign in'}
           </button>
 
-          <p className="mt-4 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
-            Don't have an account?{' '}
-            <Link to="/register" className="font-black text-cartoon-pink hover:underline">
-              Register Here ✨
+          <p className="mt-5 text-center text-xs text-ink-muted dark:text-night-muted">
+            New to CityExplorer?{' '}
+            <Link to="/register" className="font-medium text-forest hover:underline dark:text-mustard">
+              Create an account
             </Link>
           </p>
         </form>
