@@ -212,14 +212,6 @@ export default function LoginPage({ defaultAdminMode = false }) {
               </Link>
             </p>
           )}
-
-          {adminMode && (
-            <p className="mt-5 text-center text-xs text-ink-muted dark:text-night-muted">
-              In MongoDB mode, set <code className="rounded bg-sand-soft px-1.5 py-0.5 text-[11px] dark:bg-night-elevated">ADMIN_EMAIL</code> &amp;{' '}
-              <code className="rounded bg-sand-soft px-1.5 py-0.5 text-[11px] dark:bg-night-elevated">ADMIN_PASSWORD</code> or run{' '}
-              <code className="rounded bg-sand-soft px-1.5 py-0.5 text-[11px] dark:bg-night-elevated">make_admin.js</code>.
-            </p>
-          )}
         </form>
       </div>
     </PageTransition>
