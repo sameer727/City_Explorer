@@ -82,14 +82,19 @@ const login = async (req, res) => {
       if (registered && registered.password !== password) {
         return res.status(401).json({ message: 'Invalid credentials' });
       }
-      const envAdminConfigured = Boolean(process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD);
+      if (
+        process.env.ADMIN_EMAIL &&
+        String(email).trim().toLowerCase() === String(process.env.ADMIN_EMAIL).trim().toLowerCase()
+      ) {
+        return res.status(401).json({ message: 'Invalid credentials' });
+      }
       const userPayload = registered
         ? { id: registered.id, name: registered.name, email: registered.email, isAdmin: registered.isAdmin }
         : {
             id: 'mock-user-123',
             name: email ? email.split('@')[0] : 'Explorer',
             email: email || 'explorer@cityexplorer.app',
-            isAdmin: !envAdminConfigured
+            isAdmin: false
           };
       const token = jwt.sign(userPayload, jwtSecret, { expiresIn: '24h' });
       return res.json({ message: 'Login successful (Mock Mode)', token });
