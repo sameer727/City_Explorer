@@ -58,8 +58,12 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Connect to database
-connectDB();
+// Connect to database (skip 2s localhost timeout on Vercel when MONGO_URI is unset)
+if (process.env.VERCEL && !process.env.MONGO_URI) {
+  process.env.MOCK_DATABASE = 'true';
+} else {
+  connectDB();
+}
 
 // Welcome route
 app.get('/', (req, res) => {
@@ -122,6 +126,10 @@ app.use((req, res) => {
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT} 🚀`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT} 🚀`);
+  });
+}
+
+module.exports = app;
