@@ -60,6 +60,7 @@ export default function App() {
             <Route path="/places/:id" element={<PlaceDetailsPage />} />
             <Route path="/favorites" element={<FavoritesPage />} />
             <Route path="/contact" element={<ContactUsPage />} />
+            <Route path="/admin/login" element={<LoginPage defaultAdminMode />} />
             <Route path="/admin" element={<ProtectedRoute requireAdmin><AdminDashboard /></ProtectedRoute>} />
             <Route path="/admin/messages" element={<ProtectedRoute requireAdmin><AdminMessagesPage /></ProtectedRoute>} />
             <Route path="/admin/hotels" element={<ProtectedRoute requireAdmin><AdminHotelsPage /></ProtectedRoute>} />

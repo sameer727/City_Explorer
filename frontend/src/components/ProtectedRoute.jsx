@@ -10,7 +10,7 @@ export default function ProtectedRoute({ children, requireAdmin = false }) {
   const { isLoggedIn, isAdmin } = useAuth();
 
   if (!isLoggedIn) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={requireAdmin ? '/admin/login' : '/login'} replace />;
   }
 
   if (requireAdmin && !isAdmin) {

@@ -1,6 +1,19 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+
+function matchesEnvAdmin(email, password) {
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword || !email || !password) return false;
+
+  const emailMatch = String(email).trim().toLowerCase() === String(adminEmail).trim().toLowerCase();
+  const a = Buffer.from(String(password));
+  const b = Buffer.from(String(adminPassword));
+  const passMatch = a.length === b.length && crypto.timingSafeEqual(a, b);
+  return emailMatch && passMatch;
+}
 
 const register = async (req, res) => {
   try {
@@ -44,6 +57,22 @@ const register = async (req, res) => {
 const login = async (req, res) => {
   try {
     const { email, password } = req.body;
+    const jwtSecret = process.env.JWT_SECRET || 'your_super_secret_jwt_key_here_change_this_in_production';
+
+    // Optional environment-configured admin login (never hardcoded in source)
+    if (matchesEnvAdmin(email, password)) {
+      const token = jwt.sign(
+        {
+          id: 'env-admin',
+          name: process.env.ADMIN_NAME || 'Admin',
+          email: String(email).trim(),
+          isAdmin: true
+        },
+        process.env.MOCK_DATABASE === 'true' ? jwtSecret : process.env.JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+      return res.json({ message: 'Admin login successful', token });
+    }
 
     if (process.env.MOCK_DATABASE === 'true') {
       global.mockUsers = global.mockUsers || [];
@@ -53,19 +82,16 @@ const login = async (req, res) => {
       if (registered && registered.password !== password) {
         return res.status(401).json({ message: 'Invalid credentials' });
       }
+      const envAdminConfigured = Boolean(process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD);
       const userPayload = registered
         ? { id: registered.id, name: registered.name, email: registered.email, isAdmin: registered.isAdmin }
         : {
             id: 'mock-user-123',
             name: email ? email.split('@')[0] : 'Explorer',
             email: email || 'explorer@cityexplorer.app',
-            isAdmin: true
+            isAdmin: !envAdminConfigured
           };
-      const token = jwt.sign(
-        userPayload,
-        process.env.JWT_SECRET || 'your_super_secret_jwt_key_here_change_this_in_production',
-        { expiresIn: '24h' }
-      );
+      const token = jwt.sign(userPayload, jwtSecret, { expiresIn: '24h' });
       return res.json({ message: 'Login successful (Mock Mode)', token });
     }
 
